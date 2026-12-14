@@ -1,7 +1,7 @@
 // Super Admin dashboard: drivers, active drivers, total km, total earnings - all live from the driver app
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, UserCheck, Route, IndianRupee, ArrowRight, MapPin, Trophy, CalendarDays } from 'lucide-react';
+import { Users, UserCheck, Route, IndianRupee, ArrowRight, Trophy, CalendarDays } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -100,7 +100,7 @@ const MonthBars: React.FC<{
 };
 
 export const SuperAdminDashboardPage: React.FC = () => {
-  const { drivers, hubs, dailyEntries, session } = useApp();
+  const { drivers, dailyEntries, session } = useApp();
 
   const stats = useMemo(() => {
     const now = new Date();
@@ -119,19 +119,6 @@ export const SuperAdminDashboardPage: React.FC = () => {
         key,
         value: dailyEntries.filter((e) => e.date.startsWith(key)).reduce((s, e) => s + e[field], 0),
       }));
-
-    const hubRows = [...hubs.map((h) => ({ id: h.id, name: h.name })), { id: '', name: 'No hub assigned' }]
-      .map((h) => {
-        const ds = drivers.filter((d) => (d.assignedHubId || '') === h.id);
-        return {
-          ...h,
-          drivers: ds.length,
-          active: ds.filter((d) => d.status === 'Active').length,
-          km: ds.reduce((s, d) => s + (d.distanceKm || 0), 0),
-          earnings: ds.reduce((s, d) => s + (d.earningsInr || 0), 0),
-        };
-      })
-      .filter((h) => h.id || h.drivers > 0);
 
     const perDriver = new Map<string, { km: number; earnings: number; days: number }>();
     for (const e of monthEntries) {
@@ -152,11 +139,10 @@ export const SuperAdminDashboardPage: React.FC = () => {
       drivingThisWeek,
       kmByMonth: byMonth('km'),
       earningsByMonth: byMonth('earnings'),
-      hubRows,
       top,
       thisMonth,
     };
-  }, [drivers, hubs, dailyEntries]);
+  }, [drivers, dailyEntries]);
 
   const totalDrivers = drivers.length;
   const activeDrivers = drivers.filter((d) => d.status === 'Active').length;
@@ -231,49 +217,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
         <MonthBars title="Earnings per month" rows={stats.earningsByMonth} format={inr} unit="" />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
-        {/* Hubs */}
-        <div className="xl:col-span-3 rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <MapPin className="h-4 w-4 text-[#0D642F]" /> Hubs
-            </h3>
-            <Link to="/super-admin/hubs" className="text-xs font-semibold text-[#0D642F] hover:underline">
-              Manage hubs
-            </Link>
-          </div>
-          {stats.hubRows.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">No hubs yet. Add them in Hubs.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-5 py-2.5">Hub</th>
-                    <th className="px-3 py-2.5 text-right">Drivers</th>
-                    <th className="px-3 py-2.5 text-right">Active</th>
-                    <th className="px-3 py-2.5 text-right">Km</th>
-                    <th className="px-5 py-2.5 text-right">Earnings</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {stats.hubRows.map((h) => (
-                    <tr key={h.id || 'none'} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3 font-medium text-slate-800">{h.name}</td>
-                      <td className="px-3 py-3 text-right tabular-nums">{h.drivers}</td>
-                      <td className="px-3 py-3 text-right tabular-nums">{h.active}</td>
-                      <td className="px-3 py-3 text-right tabular-nums">{num(h.km)}</td>
-                      <td className="px-5 py-3 text-right tabular-nums font-semibold text-slate-900">{inr(h.earnings)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {/* Top drivers this month */}
-        <div className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {/* Top drivers this month */}
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Trophy className="h-4 w-4 text-[#F5A614]" /> Top drivers · {monthName(stats.thisMonth)}
@@ -303,7 +248,6 @@ export const SuperAdminDashboardPage: React.FC = () => {
             </ol>
           )}
         </div>
-      </div>
     </div>
   );
 };

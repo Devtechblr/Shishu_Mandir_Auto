@@ -15,7 +15,6 @@ import { AdminApprovalsPage } from './pages/admin/AdminApprovalsPage';
 import { SuperAdminDashboardPage } from './pages/super-admin/SuperAdminDashboardPage';
 import { StatusOverviewPage } from './pages/super-admin/StatusOverviewPage';
 import { AdminManagementPage } from './pages/super-admin/AdminManagementPage';
-import { EmailManagementPage } from './pages/super-admin/EmailManagementPage';
 
 import { DriverManagementPage } from './pages/shared/DriverManagementPage';
 import { FilteredDriversPage } from './pages/shared/FilteredDriversPage';
@@ -111,13 +110,8 @@ export function App() {
             <Route path="applications" element={<ApplicationsPage basePath="/super-admin" canCreate />} />
             <Route path="applications/new" element={<NewApplicationPage basePath="/super-admin" />} />
             <Route path="applications/:id" element={<ApplicationDetailPage basePath="/super-admin" canAct />} />
-            <Route path="hubs" element={<HubManagementPage role="super-admin" />} />
             <Route path="admins" element={<AdminManagementPage />} />
             <Route path="reports" element={<ReportsPage />} />
-            <Route
-              path="settings/email-management"
-              element={<EmailManagementPage />}
-            />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
 

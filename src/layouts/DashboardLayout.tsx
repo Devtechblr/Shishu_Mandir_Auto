@@ -16,7 +16,6 @@ import {
   Bell,
   PanelLeftClose,
   PanelLeftOpen,
-  Mail,
   FilePlus2,
   ListChecks,
 } from 'lucide-react';
@@ -68,9 +67,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
       icon: ListChecks,
       badge: openApplications > 0 ? openApplications : undefined,
     },
-    { label: 'Hub Management', to: '/super-admin/hubs', icon: MapPin },
     { label: 'Reports', to: '/super-admin/reports', icon: BarChart3 },
-    { label: 'Email Management', to: '/super-admin/settings/email-management', icon: Mail },
     { label: 'Admin Accounts', to: '/super-admin/admins', icon: UserCog },
     { label: 'Profile', to: '/super-admin/profile', icon: UserCircle },
   ];

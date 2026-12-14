@@ -2,16 +2,61 @@
 // decides which dashboard opens: Super Admin, Registration Admin or Admin.
 import React, { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, User, ShieldCheck, ClipboardList, Users } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, User, ShieldCheck, ClipboardList, Users, KeyRound } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { UserRole } from '../../types';
 
 export const homeFor = (role: UserRole) =>
   role === 'super-admin' ? '/super-admin/dashboard' : role === 'registration-admin' ? '/registration/dashboard' : '/admin/dashboard';
 
-const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-[#168D45] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#168D45]/20';
-const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5';
+const GREEN = '#0D642F';
+const GOLD = '#F5A614';
+
+// An auto-rickshaw on a road, drawn for this page
+const AutoIllustration: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 360 210" className={className} aria-hidden="true">
+    {/* road */}
+    <rect x="0" y="184" width="360" height="3" rx="1.5" fill="rgba(255,255,255,0.18)" />
+    <g className="login-road">
+      {[0, 60, 120, 180, 240, 300, 360].map((x) => (
+        <rect key={x} x={x} y="196" width="30" height="3" rx="1.5" fill="rgba(245,166,20,0.55)" />
+      ))}
+    </g>
+    {/* shadow */}
+    <ellipse cx="170" cy="184" rx="125" ry="6" fill="rgba(0,0,0,0.25)" />
+    {/* rounded auto canopy */}
+    <path d="M104 128 V78 Q108 30 176 28 H246 Q290 30 292 76 V128 Z" fill={GOLD} />
+    <path d="M104 78 Q108 30 176 28 H246 Q290 30 292 76 V84 H104 Z" fill="#E39A12" />
+    {/* open passenger side with seat */}
+    <path d="M160 128 V92 Q160 84 168 84 H272 Q280 84 280 92 V128 Z" fill="#073619" />
+    <rect x="196" y="104" width="76" height="16" rx="6" fill="#0E6B33" />
+    <rect x="262" y="90" width="12" height="34" rx="5" fill="#0E6B33" />
+    {/* driver: windshield on the front of the canopy */}
+    <path d="M104 80 Q80 86 74 126 H104 Z" fill="#DCEFE3" />
+    <path d="M100 88 Q84 94 80 122 H100 Z" fill="#B9DDC7" />
+    {/* handlebar */}
+    <path d="M100 112 L120 104" stroke="#073619" strokeWidth="5" strokeLinecap="round" />
+    {/* body: tapered nose down to the single front wheel */}
+    <path d="M54 162 Q52 134 76 126 H292 Q302 126 302 138 V162 Q302 170 294 170 H62 Q54 170 54 162 Z" fill="#FFFFFF" />
+    <rect x="54" y="146" width="248" height="6" fill={GREEN} />
+    {/* front mudguard */}
+    <path d="M44 172 Q48 146 74 146 Q98 146 102 172" fill="none" stroke={GOLD} strokeWidth="6" strokeLinecap="round" />
+    {/* headlight */}
+    <circle cx="62" cy="134" r="7" fill={GOLD} />
+    <circle cx="62" cy="134" r="3" fill="#FFF6DE" />
+    {/* wheels: one small at the front, a larger one at the back */}
+    {[
+      [73, 172, 15],
+      [254, 170, 21],
+    ].map(([cx, cy, r]) => (
+      <g key={cx}>
+        <circle cx={cx} cy={cy} r={r} fill="#10261A" />
+        <circle cx={cx} cy={cy} r={r * 0.45} fill="#E9EFEA" />
+        <circle cx={cx} cy={cy} r={r * 0.15} fill="#10261A" />
+      </g>
+    ))}
+  </svg>
+);
 
 export const LoginPage: React.FC = () => {
   const { login, showToast, session, authReady, ownerExists, setupOwner, resetPassword } = useApp();
@@ -70,177 +115,231 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-slate-50">
-      {/* Brand side */}
-      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#083D1C] via-[#0D642F] to-[#062912] p-12 text-white">
-        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#F5A614]/15 blur-3xl" />
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white p-1 shadow-md">
-            <img src="/shishu-mandir-logo.jpg" alt="Shishu Mandir" className="h-full w-full object-contain" />
-          </div>
-          <div>
-            <p className="font-heading text-lg font-bold leading-tight">Shishu Mandir</p>
-            <p className="text-xs text-emerald-100/80">Women Auto Driver Programme</p>
-          </div>
+  const field = (
+    id: string,
+    label: string,
+    icon: React.ElementType,
+    input: React.InputHTMLAttributes<HTMLInputElement>,
+    trailing?: React.ReactNode
+  ) => {
+    const Icon = icon;
+    return (
+      <div>
+        <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+          {label}
+        </label>
+        <div className="group relative">
+          <Icon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-[#0D642F]" />
+          <input
+            id={id}
+            {...input}
+            className={`h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-11 ${
+              trailing ? 'pr-12' : 'pr-4'
+            } text-[15px] text-slate-900 placeholder:text-slate-400 transition focus:border-[#168D45] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#168D45]/12`}
+          />
+          {trailing}
         </div>
-        <div className="relative">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F5A614]">Management Panel</p>
-          <h2 className="mt-3 font-heading text-4xl font-extrabold leading-tight">
-            One sign-in for
-            <br />
-            every team member.
-          </h2>
-          <p className="mt-4 max-w-md text-sm text-emerald-100/85">
-            Sign in with the e-mail your account was created with. The panel opens the right workspace for your role.
-          </p>
-          <ul className="mt-8 space-y-3 text-sm">
-            {[
-              { icon: ShieldCheck, t: 'Super Admin', d: 'Overview, drivers, status, notifications, reports' },
-              { icon: ClipboardList, t: 'Registration Admin', d: 'New applications, steps 1 to 6, auto allotment' },
-              { icon: Users, t: 'Admin', d: 'Hub drivers and daily operations' },
-            ].map(({ icon: Icon, t, d }) => (
-              <li key={t} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#F5A614]">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span>
-                  <span className="font-semibold">{t}</span>
-                  <span className="block text-xs text-emerald-100/75">{d}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="relative text-xs text-emerald-100/60">© {new Date().getFullYear()} Shishu Mandir</p>
       </div>
+    );
+  };
 
-      {/* Form side */}
-      <div className="flex flex-col justify-center px-4 py-10 sm:px-12">
-        <div className="mx-auto w-full max-w-md">
-          <div className="mb-8 text-center lg:text-left">
-            <div className="mx-auto mb-4 inline-flex h-20 w-20 items-center justify-center rounded-2xl bg-white p-2 shadow-md ring-2 ring-[#F5A614]/60 lg:hidden">
+  const roles = [
+    { icon: ShieldCheck, t: 'Super Admin', d: 'Oversees drivers, status, notifications and reports' },
+    { icon: ClipboardList, t: 'Registration Admin', d: 'Takes new drivers through steps 1 to 6' },
+    { icon: Users, t: 'Admin', d: 'Looks after hub drivers day to day' },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F4F7F5] lg:grid lg:grid-cols-[1.1fr_1fr]">
+      <style>{`
+        @keyframes loginRoad { from { transform: translateX(0) } to { transform: translateX(-60px) } }
+        .login-road { animation: loginRoad 1.6s linear infinite; }
+        @keyframes loginBob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+        .login-bob { animation: loginBob 1.6s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .login-road, .login-bob { animation: none } }
+      `}</style>
+
+      {/* ===== Brand scene (desktop) / header band (phone) ===== */}
+      <section className="relative overflow-hidden bg-[#062912] text-white">
+        {/* layered background */}
+        <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_0%_0%,#14803F_0%,#0B5528_35%,#062912_75%)]" />
+        <div
+          className="absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage: 'radial-gradient(circle at 1px 1px, #fff 1px, transparent 0)',
+            backgroundSize: '22px 22px',
+          }}
+        />
+        <div className="absolute -right-24 top-1/3 h-80 w-80 rounded-full bg-[#F5A614]/20 blur-3xl" />
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#F5A614] via-[#FFD27A] to-[#F5A614]" />
+
+        <div className="relative flex h-full flex-col px-6 pb-24 pt-8 sm:px-10 lg:px-14 lg:py-10">
+          {/* top bar */}
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg ring-2 ring-[#F5A614]/70">
               <img src="/shishu-mandir-logo.jpg" alt="Shishu Mandir" className="h-full w-full object-contain" />
             </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {setupMode ? 'Create the Super Admin account' : 'Sign in'}
-            </h1>
-            <p className="mt-1.5 text-sm text-slate-500">
-              {setupMode
-                ? 'First-time setup. This account will create the other admin accounts.'
-                : 'Shishu Mandir Women Auto Driver Management System'}
+            <div className="leading-tight">
+              <p className="font-heading text-lg font-extrabold tracking-tight">Shishu Mandir</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#F5A614]">Women Auto Programme</p>
+            </div>
+          </div>
+
+          {/* headline */}
+          <div className="mt-8 lg:mt-auto">
+            <h2 className="font-heading text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-[46px]">
+              Driving women
+              <br className="hidden sm:block" /> towards <span className="text-[#F5A614]">independence.</span>
+            </h2>
+            <p className="mt-3 max-w-md text-sm text-emerald-50/80 lg:mt-5 lg:text-[15px]">
+              The management panel for registering, supporting and tracking the lady auto drivers of Shishu Mandir.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
-            {setupMode && (
-              <div>
-                <label className={labelClass}>Your full name</label>
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className={inputClass} />
-                </div>
+          {/* illustration */}
+          <div className="login-bob mt-8 hidden max-w-[340px] lg:block">
+            <AutoIllustration className="w-full drop-shadow-2xl" />
+          </div>
+
+          {/* who signs in here */}
+          <div className="mt-10 hidden gap-3 lg:grid lg:grid-cols-3">
+            {roles.map(({ icon: Icon, t, d }) => (
+              <div key={t} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-sm">
+                <Icon className="h-5 w-5 text-[#F5A614]" />
+                <p className="mt-2 text-sm font-bold">{t}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-emerald-50/70">{d}</p>
               </div>
-            )}
+            ))}
+          </div>
 
-            <div>
-              <label className={labelClass}>E-mail</label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="email"
-                  required
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className={labelClass}>Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete={setupMode ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  className={`${inputClass} pr-11`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            {setupMode ? (
-              <div>
-                <label className={labelClass}>Confirm password</label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    placeholder="Re-enter the password"
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="text-right">
-                <button
-                  type="button"
-                  onClick={() => setForgotOpen(!forgotOpen)}
-                  className="text-sm font-medium text-[#0D642F] hover:underline cursor-pointer"
-                >
-                  Forgot password?
-                </button>
-              </div>
-            )}
-
-            {forgotOpen && !setupMode && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                <p>
-                  We will e-mail a reset link to <strong>{email || 'the e-mail typed above'}</strong>.
-                </p>
-                <button type="button" onClick={sendReset} className="mt-1.5 font-semibold underline cursor-pointer">
-                  Send reset link
-                </button>
-              </div>
-            )}
-
-            {error && (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0D642F] px-4 py-3 text-sm font-semibold text-white shadow-md hover:bg-[#0B5528] disabled:opacity-60 cursor-pointer"
-            >
-              {busy ? 'Please wait…' : setupMode ? 'Create Super Admin account' : 'Sign in'}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-xs text-slate-500">
-            No account? Ask the Super Admin to create one for you.
+          <p className="mt-8 hidden text-xs text-emerald-50/50 lg:block">
+            © {new Date().getFullYear()} Shishu Mandir
           </p>
         </div>
-      </div>
+      </section>
+
+      {/* ===== Sign-in card ===== */}
+      <section className="relative -mt-16 flex justify-center px-4 pb-10 sm:px-6 lg:mt-0 lg:items-center lg:px-12 lg:py-10">
+        <div className="w-full max-w-[440px]">
+          <div className="relative overflow-hidden rounded-3xl bg-white shadow-[0_24px_60px_-20px_rgba(6,41,18,0.35)] ring-1 ring-slate-900/5">
+            <div className="h-1.5 bg-gradient-to-r from-[#0D642F] via-[#168D45] to-[#F5A614]" />
+            <div className="p-7 sm:p-9">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-[#0D642F] ring-1 ring-emerald-100">
+                  {setupMode ? <KeyRound className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                </span>
+                <div>
+                  <h1 className="font-heading text-2xl font-extrabold tracking-tight text-slate-900">
+                    {setupMode ? 'Set up the panel' : 'Welcome back'}
+                  </h1>
+                  <p className="text-sm text-slate-500">
+                    {setupMode ? 'Create the first Super Admin account' : 'Sign in to the management panel'}
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+                {setupMode &&
+                  field('name', 'Full name', User, {
+                    required: true,
+                    value: name,
+                    onChange: (e) => setName(e.target.value),
+                    placeholder: 'Your full name',
+                    autoComplete: 'name',
+                  })}
+
+                {field('email', 'E-mail address', Mail, {
+                  type: 'email',
+                  required: true,
+                  value: email,
+                  onChange: (e) => setEmail(e.target.value),
+                  placeholder: 'you@example.com',
+                  autoComplete: 'username',
+                })}
+
+                {field(
+                  'password',
+                  'Password',
+                  Lock,
+                  {
+                    type: showPassword ? 'text' : 'password',
+                    required: true,
+                    value: password,
+                    onChange: (e) => setPassword(e.target.value),
+                    placeholder: setupMode ? 'At least 8 characters' : 'Your password',
+                    autoComplete: setupMode ? 'new-password' : 'current-password',
+                  },
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+                  </button>
+                )}
+
+                {setupMode &&
+                  field('confirm', 'Confirm password', Lock, {
+                    type: showPassword ? 'text' : 'password',
+                    required: true,
+                    value: confirm,
+                    onChange: (e) => setConfirm(e.target.value),
+                    placeholder: 'Type it again',
+                    autoComplete: 'new-password',
+                  })}
+
+                {!setupMode && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setForgotOpen(!forgotOpen)}
+                      className="text-[13px] font-semibold text-[#0D642F] hover:text-[#168D45] cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                )}
+
+                {forgotOpen && !setupMode && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+                    We will e-mail a reset link to <strong>{email || 'the e-mail typed above'}</strong>.{' '}
+                    <button type="button" onClick={sendReset} className="font-bold underline cursor-pointer">
+                      Send link
+                    </button>
+                  </div>
+                )}
+
+                {error && (
+                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0D642F] to-[#168D45] text-[15px] font-bold text-white shadow-lg shadow-emerald-900/20 transition hover:brightness-110 disabled:opacity-60 cursor-pointer"
+                >
+                  {busy ? 'Please wait…' : setupMode ? 'Create account' : 'Sign in'}
+                  {!busy && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
+                </button>
+              </form>
+
+              <div className="mt-7 flex items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3">
+                <ShieldCheck className="h-5 w-5 shrink-0 text-[#168D45]" />
+                <p className="text-xs leading-relaxed text-slate-600">
+                  One sign-in for every role. Your dashboard opens by your account type.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-5 text-center text-xs text-slate-500">
+            No account yet? Ask the <span className="font-semibold text-slate-700">Super Admin</span> to create one.
+          </p>
+        </div>
+      </section>
     </div>
   );
 };

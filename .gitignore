@@ -40,3 +40,6 @@ lerna-debug.log*
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Firebase deploy cache
+.firebase/

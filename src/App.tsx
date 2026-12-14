@@ -4,9 +4,7 @@ import { ToastContainer } from './components/ToastContainer';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { DashboardLayout } from './layouts/DashboardLayout';
 
-import { PortalSelector } from './pages/PortalSelector';
-import { AdminLoginPage } from './pages/auth/AdminLoginPage';
-import { SuperAdminLoginPage } from './pages/auth/SuperAdminLoginPage';
+import { LoginPage } from './pages/auth/LoginPage';
 
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { EditDriverPage } from './pages/admin/EditDriverPage';
@@ -35,11 +33,12 @@ export function App() {
     <AppProvider>
       <BrowserRouter>
         <Routes>
-          {/* Public Entry & Separate Login Pages */}
-          <Route path="/" element={<PortalSelector />} />
-          <Route path="/admin/login" element={<AdminLoginPage />} />
-          <Route path="/super-admin/login" element={<SuperAdminLoginPage />} />
-          <Route path="/registration/login" element={<AdminLoginPage role="registration-admin" />} />
+          {/* One login for every role */}
+          <Route path="/" element={<LoginPage />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/admin/login" element={<Navigate to="/" replace />} />
+          <Route path="/super-admin/login" element={<Navigate to="/" replace />} />
+          <Route path="/registration/login" element={<Navigate to="/" replace />} />
 
           {/* Registration Admin: new driver applications, step by step */}
           <Route

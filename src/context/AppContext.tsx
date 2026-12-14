@@ -77,7 +77,8 @@ interface AppContextType {
   toasts: ToastMessage[];
   showToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
-  login: (role: UserRole, email: string, password: string) => Promise<void>;
+  /** signs in any admin; resolves with the account's role */
+  login: (email: string, password: string) => Promise<UserRole>;
   logout: () => void;
   ownerExists: () => Promise<boolean>;
   setupOwner: (name: string, email: string, password: string) => Promise<void>;
@@ -461,7 +462,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   // ---------- sign in / out ----------
-  const login = async (role: UserRole, email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<UserRole> => {
     let uid: string;
     try {
       uid = (await signInWithEmailAndPassword(auth, email.trim(), password)).user.uid;
@@ -469,23 +470,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       throw new Error(friendly(e));
     }
     const a = (await getDoc(doc(db, 'admins', uid)).catch(() => null))?.data();
-    if (!a || a.status !== 'Active' || a.role !== role) {
+    const role = a?.role as UserRole | undefined;
+    if (!a || a.status !== 'Active' || !role || !['super-admin', 'registration-admin', 'admin'].includes(role)) {
       await signOut(auth);
       throw new Error(
-        !a
+        !a || !role
           ? 'This account is not an admin of the Shishu Mandir panel.'
-          : a.status !== 'Active'
-            ? 'This admin account is switched off. Please contact the Super Admin.'
-            : `This is a${a.role === 'admin' ? 'n Admin' : a.role === 'super-admin' ? ' Super Admin' : ' Registration Admin'} account. Please use the ${
-                a.role === 'admin' ? 'Admin' : a.role === 'super-admin' ? 'Super Admin' : 'Registration Admin'
-              } login.`
+          : 'This account is switched off. Please contact the Super Admin.'
       );
     }
     showToast({
       type: 'success',
-      title: role === 'super-admin' ? 'Welcome back, Super Admin' : role === 'registration-admin' ? 'Welcome back, Registration Admin' : 'Welcome back, Admin',
+      title: `Welcome, ${role === 'super-admin' ? 'Super Admin' : role === 'registration-admin' ? 'Registration Admin' : 'Admin'}`,
       message: `Signed in as ${a.name}.`,
     });
+    return role;
   };
 
   const logout = () => {

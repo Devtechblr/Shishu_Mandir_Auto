@@ -91,7 +91,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
 
   const handleLogout = () => {
     logout();
-    navigate(`${basePath}/login`);
+    navigate('/');
   };
 
   const sidebarTheme = isSuperAdmin

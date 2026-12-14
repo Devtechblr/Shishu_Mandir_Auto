@@ -13,8 +13,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   allowedRole,
   children,
 }) => {
-  const { session } = useApp();
+  const { session, authReady } = useApp();
   const location = useLocation();
+
+  // wait until Firebase has checked who is signed in
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading…</div>
+    );
+  }
 
   if (!session) {
     return (

@@ -1,23 +1,56 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+// =====================================================================
+//  App data for the admin panel – live from Firebase (project shishu-mandir-app),
+//  the same database the Shishu Mandir driver app (Android + web) uses.
+//
+//  Shared with the driver app:
+//    approvedDrivers/{phone}          trust's list – a driver can register in the app only if listed
+//    drivers/{uid}                    driver app accounts (name, phone, autoNumber, createdAt)
+//    drivers/{uid}/entries/{date}     daily km + earnings + km-meter photo
+//    announcements/{id}               messages to every driver (bell in the app)
+//  Admin panel only:
+//    admins/{uid}                     admin & super-admin accounts (role, hub, status)
+//    driverRecords/{phone}            full driver profile kept by the trust
+//    driverFiles/{phone}              uploaded documents (Aadhaar, licence, RC, photo)
+//    hubs/{id}, approvalRequests/{id}, activityLogs/{id}, emailChanges/{id}
+//    settings/org                     organization e-mail
+//    settings/owner                   who the first Super Admin is
+// =====================================================================
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  collectionGroup,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import { auth, db, isPhone, normalizePhone, withSecondaryApp } from '../lib/firebase';
 import {
   ActivityLog,
   AdminAccount,
   ApprovalRequest,
   AuthSession,
   Driver,
+  DriverDocument,
   EmailChangeRequest,
   Hub,
   UserRole,
 } from '../types';
-import {
-  INITIAL_ACTIVITY_LOGS,
-  INITIAL_ADMINS,
-  INITIAL_APPROVAL_REQUESTS,
-  INITIAL_DRIVERS,
-  INITIAL_EMAIL_CHANGE_HISTORY,
-  INITIAL_HUBS,
-  INITIAL_ORGANIZATION_EMAIL,
-} from '../data/mockData';
 
 interface ToastMessage {
   id: string;
@@ -28,6 +61,7 @@ interface ToastMessage {
 
 interface AppContextType {
   session: AuthSession | null;
+  authReady: boolean;
   drivers: Driver[];
   hubs: Hub[];
   approvalRequests: ApprovalRequest[];
@@ -36,8 +70,11 @@ interface AppContextType {
   toasts: ToastMessage[];
   showToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
-  login: (role: UserRole, email: string) => void;
+  login: (role: UserRole, email: string, password: string) => Promise<void>;
   logout: () => void;
+  ownerExists: () => Promise<boolean>;
+  setupOwner: (name: string, email: string, password: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   submitNewDriverRequest: (driverData: Driver, asDraft?: boolean) => ApprovalRequest;
   submitEditDriverRequest: (
     driverId: string,
@@ -65,221 +102,439 @@ interface AppContextType {
   }) => EmailChangeRequest;
   verifyEmailChange: (requestId: string) => void;
   rejectEmailChange: (requestId: string) => void;
-  resetDemoData: () => void;
-}
-
-const STORAGE_KEYS = {
-  SESSION: 'sm_auth_session_v1',
-  DRIVERS: 'sm_drivers_v1',
-  HUBS: 'sm_hubs_v1',
-  REQUESTS: 'sm_requests_v1',
-  ADMINS: 'sm_admins_v1',
-  LOGS: 'sm_logs_v1',
-  ORG_EMAIL: 'sm_org_email_v1',
-  EMAIL_HISTORY: 'sm_email_history_v1',
-};
-
-function loadFromStorage<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(() =>
-    loadFromStorage<AuthSession | null>(STORAGE_KEYS.SESSION, null)
-  );
-  const [drivers, setDrivers] = useState<Driver[]>(() => {
-    const loaded = loadFromStorage<Driver[]>(STORAGE_KEYS.DRIVERS, INITIAL_DRIVERS);
-    return loaded.map((d) => {
-      const seed = INITIAL_DRIVERS.find((init) => init.id === d.id);
-      return {
-        ...d,
-        distanceKm: d.distanceKm ?? seed?.distanceKm ?? 0,
-        earningsInr: d.earningsInr ?? seed?.earningsInr ?? 0,
-        lastActiveAt: d.lastActiveAt ?? seed?.lastActiveAt ?? d.lastUpdated,
-        absenceDate: d.absenceDate ?? seed?.absenceDate,
-        absenceReason: d.absenceReason ?? seed?.absenceReason,
-      };
-    });
+// ---------- helpers ----------
+const today = () => new Date().toISOString().slice(0, 10);
+const nowStamp = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+const newId = (prefix: string) =>
+  `${prefix}-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+const avatarFor = (name: string, bg = '4c1d95') =>
+  `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name || 'Driver')}&backgroundColor=${bg}&textColor=ffffff&fontWeight=600`;
+const toDateString = (v: unknown): string => {
+  const t = v as { toDate?: () => Date } | undefined;
+  if (t?.toDate) return t.toDate().toISOString().slice(0, 10);
+  return typeof v === 'string' ? v : '';
+};
+
+// Firestore does not accept `undefined` values
+function clean<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj ?? null));
+}
+
+const DOC_KEYS = ['aadhaar', 'licence', 'rc', 'photo'] as const;
+type DocKey = (typeof DOC_KEYS)[number];
+const DOC_NAMES: Record<DocKey, string> = {
+  aadhaar: 'Aadhaar Card',
+  licence: 'Driving Licence',
+  rc: 'Auto Registration Certificate',
+  photo: 'Driver Photograph',
+};
+
+function emptyDocuments(): Driver['documents'] {
+  const make = (k: DocKey): DriverDocument => ({
+    name: DOC_NAMES[k],
+    fileName: 'Not uploaded',
+    uploadedAt: '',
+    verificationStatus: 'Pending',
+    previewType: k,
   });
-  const [hubs, setHubs] = useState<Hub[]>(() =>
-    loadFromStorage<Hub[]>(STORAGE_KEYS.HUBS, INITIAL_HUBS)
-  );
-  const [approvalRequests, setApprovalRequests] = useState<ApprovalRequest[]>(() =>
-    loadFromStorage<ApprovalRequest[]>(STORAGE_KEYS.REQUESTS, INITIAL_APPROVAL_REQUESTS)
-  );
-  const [admins, setAdmins] = useState<AdminAccount[]>(() =>
-    loadFromStorage<AdminAccount[]>(STORAGE_KEYS.ADMINS, INITIAL_ADMINS)
-  );
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() =>
-    loadFromStorage<ActivityLog[]>(STORAGE_KEYS.LOGS, INITIAL_ACTIVITY_LOGS)
-  );
-  const [organizationEmail, setOrganizationEmail] = useState<string>(() =>
-    loadFromStorage<string>(STORAGE_KEYS.ORG_EMAIL, INITIAL_ORGANIZATION_EMAIL)
-  );
-  const [emailChangeHistory, setEmailChangeHistory] = useState<EmailChangeRequest[]>(() =>
-    loadFromStorage<EmailChangeRequest[]>(
-      STORAGE_KEYS.EMAIL_HISTORY,
-      INITIAL_EMAIL_CHANGE_HISTORY
-    )
-  );
+  return { aadhaar: make('aadhaar'), licence: make('licence'), rc: make('rc'), photo: make('photo') };
+}
+
+// Shrink a photo (as a data URL) so documents fit in the database
+function shrinkImage(dataUrl: string, maxSide = 1200, quality = 0.72): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+const MAX_FILES_CHARS = 950_000; // one Firestore document is at most 1 MB
+
+// Takes the uploaded files out of a driver (they are kept in driverFiles/{phone})
+async function splitFiles(data: Partial<Driver>) {
+  const files: Partial<Record<DocKey, DriverDocument>> = {};
+  const rest: Partial<Driver> = { ...data };
+  if (data.documents) {
+    const docs = { ...data.documents };
+    for (const k of DOC_KEYS) {
+      const d = docs[k];
+      if (d?.fileDataUrl) {
+        const url = d.fileDataUrl.startsWith('data:image/') ? await shrinkImage(d.fileDataUrl) : d.fileDataUrl;
+        files[k] = { ...d, fileDataUrl: url };
+        docs[k] = { ...d, fileDataUrl: undefined };
+      }
+    }
+    rest.documents = docs;
+  }
+  if (rest.photoUrl?.startsWith('data:')) rest.photoUrl = avatarFor(rest.fullName || '');
+  const size = Object.values(files).reduce((s, f) => s + (f?.fileDataUrl?.length || 0), 0);
+  if (size > MAX_FILES_CHARS) {
+    throw new Error('The uploaded documents are too big (1 MB in total). Please upload smaller photos or PDFs.');
+  }
+  return { files, rest };
+}
+
+const friendly = (e: unknown): string => {
+  const code = (e as { code?: string })?.code || '';
+  const map: Record<string, string> = {
+    'auth/invalid-credential': 'Wrong e-mail or password.',
+    'auth/wrong-password': 'Wrong e-mail or password.',
+    'auth/user-not-found': 'Wrong e-mail or password.',
+    'auth/invalid-email': 'Enter a valid e-mail address.',
+    'auth/too-many-requests': 'Too many tries. Please wait a few minutes.',
+    'auth/email-already-in-use': 'This e-mail already has an account.',
+    'auth/weak-password': 'Password must be at least 6 characters.',
+    'auth/network-request-failed': 'No internet connection.',
+    'auth/operation-not-allowed': 'E-mail/password sign-in is not switched on in Firebase.',
+    'permission-denied': 'You do not have permission to do this.',
+    unavailable: 'No internet connection.',
+  };
+  return map[code] || (e as Error)?.message || 'Something went wrong. Please try again.';
+};
+
+// ---------- raw data from Firebase ----------
+interface AppDriverAccount {
+  uid: string;
+  name: string;
+  phone: string;
+  autoNumber: string;
+  createdAt: string;
+}
+interface EntryRow {
+  uid: string;
+  date: string;
+  km: number;
+  earnings: number;
+}
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [records, setRecords] = useState<Driver[]>([]);
+  const [files, setFiles] = useState<Record<string, Partial<Record<DocKey, DriverDocument>>>>({});
+  const [accounts, setAccounts] = useState<AppDriverAccount[]>([]);
+  const [entries, setEntries] = useState<EntryRow[]>([]);
+  const [hubs, setHubs] = useState<Hub[]>([]);
+  const [approvalRequests, setApprovalRequests] = useState<ApprovalRequest[]>([]);
+  const [admins, setAdmins] = useState<AdminAccount[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [organizationEmail, setOrganizationEmail] = useState('');
+  const [emailChangeHistory, setEmailChangeHistory] = useState<EmailChangeRequest[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
-  }, [session]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.DRIVERS, JSON.stringify(drivers));
-  }, [drivers]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.HUBS, JSON.stringify(hubs));
-  }, [hubs]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(approvalRequests));
-  }, [approvalRequests]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ADMINS, JSON.stringify(admins));
-  }, [admins]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(activityLogs));
-  }, [activityLogs]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ORG_EMAIL, JSON.stringify(organizationEmail));
-  }, [organizationEmail]);
-
-  useEffect(() => {
-    localStorage.setItem(
-      STORAGE_KEYS.EMAIL_HISTORY,
-      JSON.stringify(emailChangeHistory)
-    );
-  }, [emailChangeHistory]);
 
   const showToast = (toast: Omit<ToastMessage, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev, { ...toast, id }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4500);
   };
+  const dismissToast = (id: string) => setToasts((prev) => prev.filter((t) => t.id !== id));
+  const fail = (title: string) => (e: unknown) => showToast({ type: 'error', title, message: friendly(e) });
 
-  const dismissToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  // ---------- sign-in state ----------
+  useEffect(() => {
+    return onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        setSession(null);
+        setAuthReady(true);
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, 'admins', user.uid));
+        const a = snap.data();
+        if (!a || a.status !== 'Active') {
+          await signOut(auth);
+          setSession(null);
+        } else {
+          setSession({
+            role: a.role,
+            userId: user.uid,
+            name: a.name,
+            email: a.email || user.email || '',
+            assignedHub: a.assignedHub || undefined,
+            avatarUrl: a.avatarUrl || avatarFor(a.name, a.role === 'super-admin' ? '4c1d95' : '1e3a8a'),
+          });
+          updateDoc(doc(db, 'admins', user.uid), { lastActive: nowStamp() }).catch(() => {});
+        }
+      } catch {
+        setSession(null);
+      }
+      setAuthReady(true);
+    });
+  }, []);
 
-  const addLog = (
-    action: string,
-    target: string,
-    type: ActivityLog['type'],
-    actorOverride?: { name: string; role: UserRole }
-  ) => {
-    const actorName = actorOverride?.name || session?.name || 'System';
-    const actorRole = actorOverride?.role || session?.role || 'admin';
-    const newLog: ActivityLog = {
-      id: `LOG-${Date.now().toString().slice(-5)}`,
-      actorName,
-      actorRole,
-      action,
-      target,
-      timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
-      type,
-    };
-    setActivityLogs((prev) => [newLog, ...prev]);
-  };
-
-  const login = (role: UserRole, email: string) => {
-    if (role === 'super-admin') {
-      const superSession: AuthSession = {
-        role: 'super-admin',
-        userId: 'SA-001',
-        name: 'Dr. Vasundhara Kulkarni',
-        email: email || 'superadmin@shishumandir.org',
-        avatarUrl:
-          'https://api.dicebear.com/9.x/initials/svg?seed=Vasundhara%20Kulkarni&backgroundColor=4c1d95&textColor=ffffff&fontWeight=600',
-      };
-      setSession(superSession);
-      showToast({
-        type: 'success',
-        title: 'Welcome back, Super Admin',
-        message: 'Signed in to Shishu Mandir Governance Portal.',
-      });
-    } else {
-      const matchedAdmin = admins.find(
-        (a) => a.email.toLowerCase() === email.toLowerCase()
+  // ---------- live data (only while signed in) ----------
+  useEffect(() => {
+    if (!session) return;
+    const subs: Unsubscribe[] = [];
+    const listen = <T,>(q: Parameters<typeof onSnapshot>[0], map: (id: string, d: any) => T, set: (v: T[]) => void) =>
+      subs.push(
+        onSnapshot(
+          q as any,
+          (snap: any) => set(snap.docs.map((d: any) => map(d.id, d.data()))),
+          (e) => console.error('Firebase listen failed:', e)
+        )
       );
-      const adminSession: AuthSession = {
-        role: 'admin',
-        userId: matchedAdmin?.id || 'ADM-001',
-        name: matchedAdmin?.name || 'Priya Sharma',
-        email: email || matchedAdmin?.email || 'priya.sharma@shishumandir.org',
-        assignedHub: matchedAdmin?.assignedHub || 'Indiranagar Women Auto Hub',
-        avatarUrl:
-          matchedAdmin?.avatarUrl ||
-          'https://api.dicebear.com/9.x/initials/svg?seed=Priya%20Sharma&backgroundColor=1e3a8a&textColor=ffffff&fontWeight=600',
-      };
-      setSession(adminSession);
-      showToast({
-        type: 'success',
-        title: 'Welcome back, Admin',
-        message: `Signed in as ${adminSession.name}.`,
+
+    listen(collection(db, 'driverRecords'), (id, d) => ({ ...d, id }) as Driver, setRecords);
+    listen(collection(db, 'driverFiles'), (id, d) => ({ id, ...d }), (rows: any[]) =>
+      setFiles(Object.fromEntries(rows.map((r) => [r.id, r])))
+    );
+    listen(
+      collection(db, 'drivers'),
+      (uid, d) => ({ uid, name: d.name || '', phone: d.phone || '', autoNumber: d.autoNumber || '', createdAt: toDateString(d.createdAt) }),
+      setAccounts
+    );
+    // daily entries of every driver; the driver's uid is the parent document id
+    subs.push(
+      onSnapshot(
+        collectionGroup(db, 'entries'),
+        (snap) =>
+          setEntries(
+            snap.docs.map((d) => ({
+              uid: d.ref.parent.parent?.id || '',
+              date: d.data().date,
+              km: Number(d.data().km) || 0,
+              earnings: Number(d.data().earnings) || 0,
+            }))
+          ),
+        (e) => console.error('Firebase listen failed (entries):', e)
+      )
+    );
+    listen(collection(db, 'hubs'), (id, d) => ({ ...d, id }) as Hub, (v) => setHubs(v.sort((a, b) => a.name.localeCompare(b.name))));
+    listen(
+      collection(db, 'approvalRequests'),
+      (id, d) => ({ ...d, requestId: id }) as ApprovalRequest,
+      (v) => setApprovalRequests(v.sort((a, b) => (b.submittedDate + b.requestId).localeCompare(a.submittedDate + a.requestId)))
+    );
+    listen(collection(db, 'admins'), (id, d) => ({ ...d, id }) as AdminAccount & { role?: string }, (v) =>
+      setAdmins(v.filter((a: any) => a.role !== 'super-admin'))
+    );
+    listen(query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(200)), (id, d) => ({ ...d, id }) as ActivityLog, setActivityLogs);
+    listen(collection(db, 'emailChanges'), (id, d) => ({ ...d, requestId: id }) as EmailChangeRequest, (v) =>
+      setEmailChangeHistory(v.sort((a, b) => (b.requestDate + b.requestId).localeCompare(a.requestDate + a.requestId)))
+    );
+    subs.push(onSnapshot(doc(db, 'settings', 'org'), (s) => setOrganizationEmail(s.data()?.organizationEmail || ''), () => {}));
+
+    return () => subs.forEach((u) => u());
+  }, [session?.userId]);
+
+  // ---------- drivers = trust's record + driver app account + daily entries ----------
+  const drivers = useMemo<Driver[]>(() => {
+    const byPhone = new Map<string, Driver>();
+    for (const r of records) byPhone.set(r.id, r);
+    const accountByPhone = new Map(accounts.map((a) => [a.phone, a]));
+    // drivers who registered in the app but have no record in the panel yet
+    for (const a of accounts) {
+      if (!a.phone || byPhone.has(a.phone)) continue;
+      byPhone.set(a.phone, {
+        id: a.phone,
+        fullName: a.name,
+        dateOfBirth: '',
+        gender: 'Female',
+        phone: a.phone,
+        email: '',
+        address: '',
+        photoUrl: avatarFor(a.name),
+        licenceNumber: '',
+        licenceExpiry: '',
+        autoRegistrationNumber: a.autoNumber,
+        assignedHubId: '',
+        assignedHubName: 'Not assigned',
+        yearsOfExperience: 0,
+        status: 'Active',
+        verificationStatus: 'Pending',
+        joinedDate: a.createdAt,
+        lastUpdated: a.createdAt,
+        totalRides: 0,
+        distanceKm: 0,
+        earningsInr: 0,
+        lastActiveAt: a.createdAt,
+        rating: 0,
+        documents: emptyDocuments(),
       });
     }
+    const entriesByUid = new Map<string, EntryRow[]>();
+    for (const e of entries) {
+      if (!entriesByUid.has(e.uid)) entriesByUid.set(e.uid, []);
+      entriesByUid.get(e.uid)!.push(e);
+    }
+    return [...byPhone.values()].map((d) => {
+      const acct = accountByPhone.get(d.id);
+      const mine = acct ? entriesByUid.get(acct.uid) || [] : [];
+      const lastEntry = mine.reduce((m, e) => (e.date > m ? e.date : m), '');
+      const f = files[d.id] || {};
+      const documents = { ...emptyDocuments(), ...(d.documents || {}) };
+      for (const k of DOC_KEYS) if (f[k]) documents[k] = { ...documents[k], ...f[k] };
+      return {
+        ...d,
+        photoUrl: f.photo?.fileDataUrl || d.photoUrl || avatarFor(d.fullName),
+        documents,
+        totalRides: mine.length,
+        distanceKm: Math.round(mine.reduce((s, e) => s + e.km, 0) * 10) / 10,
+        earningsInr: Math.round(mine.reduce((s, e) => s + e.earnings, 0)),
+        lastActiveAt: lastEntry || d.lastActiveAt || d.lastUpdated || d.joinedDate,
+        appRegistered: Boolean(acct),
+      } as Driver;
+    });
+  }, [records, accounts, entries, files]);
+
+  // ---------- activity log ----------
+  const addLog = (action: string, target: string, type: ActivityLog['type']) => {
+    addDoc(collection(db, 'activityLogs'), {
+      actorName: session?.name || 'System',
+      actorRole: session?.role || 'admin',
+      actorId: session?.userId || '',
+      action,
+      target,
+      timestamp: nowStamp(),
+      type,
+      createdAt: serverTimestamp(),
+    }).catch((e) => console.error('Could not save activity log', e));
+  };
+
+  // ---------- sign in / out ----------
+  const login = async (role: UserRole, email: string, password: string) => {
+    let uid: string;
+    try {
+      uid = (await signInWithEmailAndPassword(auth, email.trim(), password)).user.uid;
+    } catch (e) {
+      throw new Error(friendly(e));
+    }
+    const a = (await getDoc(doc(db, 'admins', uid)).catch(() => null))?.data();
+    if (!a || a.status !== 'Active' || a.role !== role) {
+      await signOut(auth);
+      throw new Error(
+        !a
+          ? 'This account is not an admin of the Shishu Mandir panel.'
+          : a.status !== 'Active'
+            ? 'This admin account is switched off. Please contact the Super Admin.'
+            : role === 'super-admin'
+              ? 'This is an Admin account. Please use the Admin login.'
+              : 'This is a Super Admin account. Please use the Super Admin login.'
+      );
+    }
+    showToast({
+      type: 'success',
+      title: role === 'super-admin' ? 'Welcome back, Super Admin' : 'Welcome back, Admin',
+      message: `Signed in as ${a.name}.`,
+    });
   };
 
   const logout = () => {
+    signOut(auth).catch(() => {});
     setSession(null);
-    showToast({
-      type: 'info',
-      title: 'Signed out',
-      message: 'Your session has been ended safely.',
+    showToast({ type: 'info', title: 'Signed out', message: 'Your session has been ended safely.' });
+  };
+
+  const resetPassword = async (email: string) => {
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (e) {
+      throw new Error(friendly(e));
+    }
+  };
+
+  // First-time setup: the very first Super Admin account
+  const ownerExists = async () => (await getDoc(doc(db, 'settings', 'owner'))).exists();
+
+  const setupOwner = async (name: string, email: string, password: string) => {
+    if (name.trim().length < 2) throw new Error('Enter your full name.');
+    if (await ownerExists()) throw new Error('The Super Admin account is already set up. Please sign in.');
+    let uid: string;
+    try {
+      uid = (await createUserWithEmailAndPassword(auth, email.trim(), password)).user.uid;
+    } catch (e) {
+      throw new Error(friendly(e));
+    }
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'settings', 'owner'), { uid, createdAt: serverTimestamp() });
+    batch.set(doc(db, 'admins', uid), {
+      role: 'super-admin',
+      name: name.trim(),
+      email: email.trim(),
+      phone: '',
+      assignedHub: '',
+      status: 'Active',
+      joinedDate: today(),
+      lastActive: nowStamp(),
+      avatarUrl: avatarFor(name.trim()),
     });
+    try {
+      await batch.commit();
+    } catch (e) {
+      await auth.currentUser?.delete().catch(() => {});
+      throw new Error(friendly(e));
+    }
+    // reload the session with the new admin record
+    await signOut(auth);
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+  };
+
+  // ---------- driver requests ----------
+  const makeRequest = (
+    type: ApprovalRequest['requestType'],
+    driverId: string,
+    driverName: string,
+    asDraft: boolean,
+    proposedData: Partial<Driver>,
+    previousData?: Partial<Driver>
+  ): ApprovalRequest => ({
+    requestId: newId('REQ'),
+    driverId,
+    driverName,
+    requestType: type,
+    submittedBy: `${session?.name || 'Admin'} (${session?.role === 'super-admin' ? 'Super Admin' : 'Admin'})`,
+    submittedById: session?.userId || '',
+    submittedDate: today(),
+    status: asDraft ? 'Draft' : 'Pending Approval',
+    proposedData,
+    ...(previousData ? { previousData } : {}),
+  });
+
+  const saveRequest = async (req: ApprovalRequest, newFiles: Partial<Record<DocKey, DriverDocument>>) => {
+    if (Object.keys(newFiles).length) {
+      await setDoc(doc(db, 'driverFiles', req.driverId), clean(newFiles), { merge: true });
+    }
+    await setDoc(doc(db, 'approvalRequests', req.requestId), clean({ ...req, requestId: undefined }));
   };
 
   const submitNewDriverRequest = (driverData: Driver, asDraft = false): ApprovalRequest => {
-    const reqNum = approvalRequests.length + 42;
-    const requestId = `REQ-2026-0${reqNum}`;
-    const today = new Date().toISOString().slice(0, 10);
-
-    const newReq: ApprovalRequest = {
-      requestId,
-      driverId: driverData.id,
-      driverName: driverData.fullName,
-      requestType: 'New Registration',
-      submittedBy: `${session?.name || 'Priya Sharma'} (Admin)`,
-      submittedById: session?.userId || 'ADM-001',
-      submittedDate: today,
-      status: asDraft ? 'Draft' : 'Pending Approval',
-      proposedData: driverData,
-    };
-
-    setApprovalRequests((prev) => [newReq, ...prev]);
-    addLog(
-      asDraft ? 'Saved new driver draft' : 'Submitted new driver registration',
-      `${driverData.fullName} (${requestId})`,
-      'registration'
-    );
-
-    showToast({
-      type: 'success',
-      title: asDraft ? 'Saved as Draft' : 'Submitted for Super Admin Approval',
-      message: asDraft
-        ? `Draft ${requestId} saved. You can submit it later from Approval Requests.`
-        : `Request ${requestId} is now Pending Approval by Super Admin.`,
-    });
-
-    return newReq;
+    const phone = normalizePhone(driverData.phone);
+    const req = makeRequest('New Registration', phone, driverData.fullName, asDraft, { ...driverData, id: phone, phone });
+    if (!isPhone(phone)) {
+      showToast({ type: 'error', title: 'Phone number needed', message: "Enter the driver's 10-digit mobile number. The driver logs in to the app with it." });
+      return req;
+    }
+    if (drivers.some((d) => d.id === phone)) {
+      showToast({ type: 'error', title: 'Driver already exists', message: `A driver with phone ${phone} is already in the system.` });
+      return req;
+    }
+    (async () => {
+      const { files: f, rest } = await splitFiles(req.proposedData);
+      await saveRequest({ ...req, proposedData: rest }, f);
+      addLog(asDraft ? 'Saved new driver draft' : 'Submitted new driver registration', `${driverData.fullName} (${req.requestId})`, 'registration');
+      showToast({
+        type: 'success',
+        title: asDraft ? 'Saved as Draft' : 'Submitted for Super Admin Approval',
+        message: asDraft
+          ? `Draft ${req.requestId} saved. You can submit it later from Approval Requests.`
+          : `Request ${req.requestId} is now Pending Approval by Super Admin.`,
+      });
+    })().catch(fail('Could not save the request'));
+    return req;
   };
 
   const submitEditDriverRequest = (
@@ -288,237 +543,185 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     proposedData: Partial<Driver>,
     asDraft = false
   ): ApprovalRequest => {
-    const reqNum = approvalRequests.length + 42;
-    const requestId = `REQ-2026-0${reqNum}`;
-    const today = new Date().toISOString().slice(0, 10);
     const driverName = proposedData.fullName || previousData.fullName || driverId;
-
-    const newReq: ApprovalRequest = {
-      requestId,
-      driverId,
-      driverName,
-      requestType: 'Profile Update',
-      submittedBy: `${session?.name || 'Priya Sharma'} (Admin)`,
-      submittedById: session?.userId || 'ADM-001',
-      submittedDate: today,
-      status: asDraft ? 'Draft' : 'Pending Approval',
-      previousData,
-      proposedData,
-    };
-
-    setApprovalRequests((prev) => [newReq, ...prev]);
-    addLog(
-      asDraft ? 'Saved driver edit draft' : 'Submitted driver profile update',
-      `${driverName} (${requestId})`,
-      'update'
-    );
-
-    showToast({
-      type: 'success',
-      title: asDraft ? 'Changes Saved as Draft' : 'Profile Update Submitted',
-      message: asDraft
-        ? `Draft ${requestId} created. Official record remains unchanged until approved.`
-        : `Request ${requestId} sent to Super Admin. Existing driver record will update upon approval.`,
-    });
-
-    return newReq;
+    // the phone number is the driver's login in the app, so it cannot change here
+    const { phone: _p, id: _i, ...changes } = proposedData;
+    const req = makeRequest('Profile Update', driverId, driverName, asDraft, changes, previousData);
+    (async () => {
+      const { files: f, rest } = await splitFiles(req.proposedData);
+      const prev = (await splitFiles(previousData).catch(() => ({ rest: previousData }))).rest;
+      await saveRequest({ ...req, proposedData: rest, previousData: prev }, f);
+      addLog(asDraft ? 'Saved driver edit draft' : 'Submitted driver profile update', `${driverName} (${req.requestId})`, 'update');
+      showToast({
+        type: 'success',
+        title: asDraft ? 'Changes Saved as Draft' : 'Profile Update Submitted',
+        message: asDraft
+          ? `Draft ${req.requestId} created. Official record remains unchanged until approved.`
+          : `Request ${req.requestId} sent to Super Admin. Existing driver record will update upon approval.`,
+      });
+    })().catch(fail('Could not save the request'));
+    return req;
   };
 
   const submitDraftRequest = (requestId: string) => {
-    setApprovalRequests((prev) =>
-      prev.map((req) =>
-        req.requestId === requestId
-          ? {
-              ...req,
-              status: 'Pending Approval',
-              submittedDate: new Date().toISOString().slice(0, 10),
-            }
-          : req
-      )
-    );
-    addLog('Submitted draft for approval', requestId, 'update');
-    showToast({
-      type: 'success',
-      title: 'Request Submitted',
-      message: `${requestId} is now Pending Approval by Super Admin.`,
-    });
+    updateDoc(doc(db, 'approvalRequests', requestId), { status: 'Pending Approval', submittedDate: today() })
+      .then(() => {
+        addLog('Submitted draft for approval', requestId, 'update');
+        showToast({ type: 'success', title: 'Request Submitted', message: `${requestId} is now Pending Approval by Super Admin.` });
+      })
+      .catch(fail('Could not submit the draft'));
   };
 
+  // Approving adds the driver to the trust's list (approvedDrivers), so they can register in the app
   const approveRequest = (requestId: string) => {
     const target = approvalRequests.find((r) => r.requestId === requestId);
     if (!target) return;
-
-    const today = new Date().toISOString().slice(0, 10);
-
-    setApprovalRequests((prev) =>
-      prev.map((req) =>
-        req.requestId === requestId
-          ? {
-              ...req,
-              status: 'Approved',
-              reviewedBy: `${session?.name || 'Dr. Vasundhara Kulkarni'} (Super Admin)`,
-              reviewedDate: today,
-              rejectionReason: undefined,
-            }
-          : req
-      )
-    );
-
-    if (target.requestType === 'New Registration') {
-      const newDriver = {
-        ...(target.proposedData as Driver),
-        verificationStatus: 'Verified' as const,
-        lastUpdated: today,
-      };
-      setDrivers((prev) => {
-        const exists = prev.some((d) => d.id === newDriver.id);
-        if (exists) {
-          return prev.map((d) => (d.id === newDriver.id ? newDriver : d));
-        }
-        return [newDriver, ...prev];
-      });
-    } else if (target.requestType === 'Profile Update') {
-      setDrivers((prev) =>
-        prev.map((d) =>
-          d.id === target.driverId
-            ? {
-                ...d,
-                ...target.proposedData,
-                verificationStatus: 'Verified',
-                lastUpdated: today,
-              }
-            : d
-        )
-      );
-    }
-
-    addLog(
-      `Approved ${target.requestType.toLowerCase()}`,
-      `${target.driverName} (${requestId})`,
-      'approval'
-    );
-
-    showToast({
-      type: 'success',
-      title: 'Request Approved',
-      message: `${target.driverName}'s ${target.requestType.toLowerCase()} has been approved and driver records updated.`,
+    const reviewedBy = `${session?.name || 'Super Admin'} (Super Admin)`;
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'approvalRequests', requestId), {
+      status: 'Approved',
+      reviewedBy,
+      reviewedDate: today(),
+      rejectionReason: null,
     });
+    const phone = target.driverId;
+    const existing = records.find((r) => r.id === phone);
+    const merged = clean({
+      ...(target.requestType === 'Profile Update' ? existing || drivers.find((d) => d.id === phone) || {} : {}),
+      ...target.proposedData,
+      id: phone,
+      phone,
+      verificationStatus: 'Verified',
+      lastUpdated: today(),
+    }) as Driver;
+    // live figures come from the app, not from the stored record
+    const { totalRides: _t, distanceKm: _d, earningsInr: _e, appRegistered: _a, ...toStore } = merged as Driver & { appRegistered?: boolean };
+    batch.set(doc(db, 'driverRecords', phone), toStore);
+    batch.set(doc(db, 'approvedDrivers', phone), {
+      autoNumber: String(merged.autoRegistrationNumber || '').toUpperCase(),
+      name: merged.fullName || '',
+    });
+    batch
+      .commit()
+      .then(() => {
+        addLog(`Approved ${target.requestType.toLowerCase()}`, `${target.driverName} (${requestId})`, 'approval');
+        showToast({
+          type: 'success',
+          title: 'Request Approved',
+          message:
+            target.requestType === 'New Registration'
+              ? `${target.driverName} can now register in the driver app with ${phone}.`
+              : `${target.driverName}'s profile has been updated.`,
+        });
+      })
+      .catch(fail('Could not approve'));
   };
 
   const rejectRequest = (requestId: string, reason: string) => {
     const target = approvalRequests.find((r) => r.requestId === requestId);
     if (!target) return;
-
-    const today = new Date().toISOString().slice(0, 10);
-
-    setApprovalRequests((prev) =>
-      prev.map((req) =>
-        req.requestId === requestId
-          ? {
-              ...req,
-              status: 'Rejected',
-              rejectionReason: reason,
-              reviewedBy: `${session?.name || 'Dr. Vasundhara Kulkarni'} (Super Admin)`,
-              reviewedDate: today,
-            }
-          : req
-      )
-    );
-
-    addLog(
-      `Rejected ${target.requestType.toLowerCase()}`,
-      `${target.driverName} (${requestId})`,
-      'rejection'
-    );
-
-    showToast({
-      type: 'info',
-      title: 'Request Rejected',
-      message: `Rejection reason recorded and visible to Admin for ${target.requestId}.`,
-    });
+    updateDoc(doc(db, 'approvalRequests', requestId), {
+      status: 'Rejected',
+      rejectionReason: reason,
+      reviewedBy: `${session?.name || 'Super Admin'} (Super Admin)`,
+      reviewedDate: today(),
+    })
+      .then(() => {
+        addLog(`Rejected ${target.requestType.toLowerCase()}`, `${target.driverName} (${requestId})`, 'rejection');
+        showToast({ type: 'info', title: 'Request Rejected', message: `Rejection reason recorded and visible to Admin for ${requestId}.` });
+      })
+      .catch(fail('Could not reject'));
   };
 
   const toggleDriverStatus = (driverId: string) => {
-    setDrivers((prev) =>
-      prev.map((d) =>
-        d.id === driverId
-          ? {
-              ...d,
-              status: d.status === 'Active' ? 'Absent' : 'Active',
-              lastUpdated: new Date().toISOString().slice(0, 10),
-            }
-          : d
-      )
-    );
-    showToast({
-      type: 'success',
-      title: 'Driver Status Updated',
-      message: `Driver ${driverId} availability status toggled.`,
-    });
+    const d = drivers.find((x) => x.id === driverId);
+    if (!d) return;
+    const status = d.status === 'Active' ? 'Absent' : 'Active';
+    const record = records.find((r) => r.id === driverId);
+    const base = record ? {} : (() => {
+      const { totalRides: _t, distanceKm: _d, earningsInr: _e, appRegistered: _a, ...rest } = d as Driver & { appRegistered?: boolean };
+      return rest;
+    })();
+    setDoc(
+      doc(db, 'driverRecords', driverId),
+      clean({
+        ...base,
+        status,
+        lastUpdated: today(),
+        absenceDate: status === 'Absent' ? today() : null,
+      }),
+      { merge: true }
+    )
+      .then(() => {
+        addLog(`Marked driver ${status}`, `${d.fullName} (${driverId})`, 'update');
+        showToast({ type: 'success', title: 'Driver Status Updated', message: `${d.fullName} is now ${status}.` });
+      })
+      .catch(fail('Could not change status'));
   };
 
-  const addAdmin = (
-    admin: Omit<AdminAccount, 'id' | 'joinedDate' | 'lastActive' | 'avatarUrl'>
-  ) => {
-    const id = `ADM-00${admins.length + 1}`;
-    const newAdmin: AdminAccount = {
-      ...admin,
-      id,
-      joinedDate: new Date().toISOString().slice(0, 10),
-      lastActive: 'Just now',
-      avatarUrl: `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(
-        admin.name
-      )}&backgroundColor=4c1d95&textColor=ffffff&fontWeight=600`,
-    };
-    setAdmins((prev) => [newAdmin, ...prev]);
-    addLog('Created new Admin account', `${admin.name} (${id})`, 'admin');
-    showToast({
-      type: 'success',
-      title: 'Admin Account Created',
-      message: `${admin.name} (${id}) has been added.`,
-    });
+  // ---------- admins ----------
+  const addAdmin = (admin: Omit<AdminAccount, 'id' | 'joinedDate' | 'lastActive' | 'avatarUrl'>) => {
+    (async () => {
+      const email = admin.email.trim();
+      // a random first password; the new admin sets their own from the e-mail we send
+      const tempPassword = crypto.getRandomValues(new Uint32Array(4)).join('-') + 'Aa!';
+      const uid = await withSecondaryApp(async (secondaryAuth) => {
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, tempPassword);
+        await signOut(secondaryAuth);
+        return cred.user.uid;
+      });
+      await setDoc(doc(db, 'admins', uid), {
+        ...clean(admin),
+        email,
+        role: 'admin',
+        joinedDate: today(),
+        lastActive: 'Never',
+        avatarUrl: avatarFor(admin.name, '1e3a8a'),
+      });
+      await sendPasswordResetEmail(auth, email).catch(() => {});
+      addLog('Created new Admin account', `${admin.name} (${email})`, 'admin');
+      showToast({
+        type: 'success',
+        title: 'Admin Account Created',
+        message: `${admin.name} will get an e-mail at ${email} to set their password.`,
+      });
+    })().catch((e) => showToast({ type: 'error', title: 'Could not create the admin', message: friendly(e) }));
   };
 
   const updateAdmin = (id: string, updates: Partial<AdminAccount>) => {
-    setAdmins((prev) => prev.map((a) => (a.id === id ? { ...a, ...updates } : a)));
-    addLog('Updated Admin account', id, 'admin');
-    showToast({
-      type: 'success',
-      title: 'Admin Updated',
-      message: `Admin ${id} details updated.`,
-    });
+    // the login e-mail is changed through Email Management, not here
+    const { id: _i, email: _e, ...rest } = updates;
+    updateDoc(doc(db, 'admins', id), clean(rest) as { [key: string]: any })
+      .then(() => {
+        addLog('Updated Admin account', id, 'admin');
+        showToast({ type: 'success', title: 'Admin Updated', message: `${updates.name || 'Admin'} details updated.` });
+      })
+      .catch(fail('Could not update the admin'));
   };
 
   const toggleAdminStatus = (id: string) => {
-    setAdmins((prev) =>
-      prev.map((a) =>
-        a.id === id ? { ...a, status: a.status === 'Active' ? 'Inactive' : 'Active' } : a
-      )
-    );
-    addLog('Toggled Admin account status', id, 'admin');
-    showToast({
-      type: 'info',
-      title: 'Account Status Changed',
-      message: `Admin ${id} status updated.`,
-    });
+    const a = admins.find((x) => x.id === id);
+    if (!a) return;
+    const status = a.status === 'Active' ? 'Inactive' : 'Active';
+    updateDoc(doc(db, 'admins', id), { status })
+      .then(() => {
+        addLog(`${status === 'Active' ? 'Switched on' : 'Switched off'} Admin account`, a.name, 'admin');
+        showToast({ type: 'info', title: 'Account Status Changed', message: `${a.name} is now ${status}.` });
+      })
+      .catch(fail('Could not change the status'));
   };
 
+  // ---------- hubs ----------
   const addHub = (hub: Omit<Hub, 'id' | 'establishedDate'>) => {
-    const id = `HUB-00${hubs.length + 1}`;
-    const newHub: Hub = {
-      ...hub,
-      id,
-      establishedDate: new Date().toISOString().slice(0, 10),
-    };
-    setHubs((prev) => [...prev, newHub]);
-    addLog('Added new Hub', `${hub.name} (${id})`, 'hub');
-    showToast({
-      type: 'success',
-      title: 'Hub Created',
-      message: `${hub.name} is now active in the network.`,
-    });
+    addDoc(collection(db, 'hubs'), clean({ ...hub, establishedDate: today() }))
+      .then((ref) => {
+        addLog('Added new Hub', `${hub.name} (${ref.id})`, 'hub');
+        showToast({ type: 'success', title: 'Hub Created', message: `${hub.name} is now active in the network.` });
+      })
+      .catch(fail('Could not add the hub'));
   };
 
+  // ---------- e-mail changes ----------
   const requestEmailChange = (payload: {
     targetType: 'Organization' | 'Admin';
     targetId: string;
@@ -527,102 +730,64 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     newEmail: string;
     reason?: string;
   }): EmailChangeRequest => {
-    const nextNum = String(emailChangeHistory.length + 1).padStart(3, '0');
-    const requestId = `EML-2026-${nextNum}`;
-    const today = new Date().toISOString().slice(0, 10);
-
-    const newReq: EmailChangeRequest = {
-      requestId,
-      targetType: payload.targetType,
-      targetId: payload.targetId,
-      accountName: payload.accountName,
-      previousEmail: payload.previousEmail,
-      newEmail: payload.newEmail,
-      reason: payload.reason,
-      changedBy: `${session?.name || 'Dr. Vasundhara Kulkarni'} (Super Admin)`,
-      requestDate: today,
+    const req: EmailChangeRequest = {
+      requestId: newId('EML'),
+      ...payload,
+      changedBy: `${session?.name || 'Super Admin'} (Super Admin)`,
+      requestDate: today(),
       status: 'Pending Verification',
     };
-
-    setEmailChangeHistory((prev) => [newReq, ...prev]);
-    addLog('Requested email change', `${payload.accountName} (${requestId})`, 'admin');
-    showToast({
-      type: 'info',
-      title: 'Verification Pending',
-      message: `Email change request ${requestId} is awaiting verification confirmation.`,
-    });
-
-    return newReq;
+    setDoc(doc(db, 'emailChanges', req.requestId), clean({ ...req, requestId: undefined }))
+      .then(() => {
+        addLog('Requested email change', `${payload.accountName} (${req.requestId})`, 'admin');
+        showToast({ type: 'info', title: 'Verification Pending', message: `Email change request ${req.requestId} is awaiting verification confirmation.` });
+      })
+      .catch(fail('Could not save the e-mail change'));
+    return req;
   };
 
   const verifyEmailChange = (requestId: string) => {
     const target = emailChangeHistory.find((r) => r.requestId === requestId);
     if (!target) return;
-
-    setEmailChangeHistory((prev) =>
-      prev.map((r) =>
-        r.requestId === requestId ? { ...r, status: 'Verified' } : r
-      )
-    );
-
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'emailChanges', requestId), { status: 'Verified' });
     if (target.targetType === 'Organization') {
-      setOrganizationEmail(target.newEmail);
+      batch.set(doc(db, 'settings', 'org'), { organizationEmail: target.newEmail }, { merge: true });
     } else {
-      setAdmins((prev) =>
-        prev.map((a) =>
-          a.id === target.targetId ? { ...a, email: target.newEmail } : a
-        )
-      );
+      batch.update(doc(db, 'admins', target.targetId), { email: target.newEmail });
     }
-
-    addLog(
-      'Verified & applied email change',
-      `${target.accountName} → ${target.newEmail}`,
-      'admin'
-    );
-    showToast({
-      type: 'success',
-      title: 'Email Verified & Updated',
-      message: `${target.accountName}'s email has been updated to ${target.newEmail}.`,
-    });
+    batch
+      .commit()
+      .then(() => {
+        addLog('Verified & applied email change', `${target.accountName} → ${target.newEmail}`, 'admin');
+        showToast({
+          type: 'success',
+          title: 'Email Verified & Updated',
+          message:
+            target.targetType === 'Admin'
+              ? `Contact e-mail updated. ${target.accountName} still signs in with their old e-mail.`
+              : `Organization e-mail is now ${target.newEmail}.`,
+        });
+      })
+      .catch(fail('Could not apply the e-mail change'));
   };
 
   const rejectEmailChange = (requestId: string) => {
     const target = emailChangeHistory.find((r) => r.requestId === requestId);
     if (!target) return;
-
-    setEmailChangeHistory((prev) =>
-      prev.map((r) =>
-        r.requestId === requestId ? { ...r, status: 'Rejected' } : r
-      )
-    );
-    addLog('Rejected email change', `${target.accountName} (${requestId})`, 'rejection');
-    showToast({
-      type: 'info',
-      title: 'Email Change Rejected',
-      message: `Request ${requestId} was rejected. Previous email remains active.`,
-    });
-  };
-
-  const resetDemoData = () => {
-    setDrivers(INITIAL_DRIVERS);
-    setHubs(INITIAL_HUBS);
-    setApprovalRequests(INITIAL_APPROVAL_REQUESTS);
-    setAdmins(INITIAL_ADMINS);
-    setActivityLogs(INITIAL_ACTIVITY_LOGS);
-    setOrganizationEmail(INITIAL_ORGANIZATION_EMAIL);
-    setEmailChangeHistory(INITIAL_EMAIL_CHANGE_HISTORY);
-    showToast({
-      type: 'info',
-      title: 'Demo Data Reset',
-      message: 'All records have been restored to initial defaults.',
-    });
+    updateDoc(doc(db, 'emailChanges', requestId), { status: 'Rejected' })
+      .then(() => {
+        addLog('Rejected email change', `${target.accountName} (${requestId})`, 'rejection');
+        showToast({ type: 'info', title: 'Email Change Rejected', message: `Request ${requestId} was rejected. Previous email remains active.` });
+      })
+      .catch(fail('Could not reject'));
   };
 
   return (
     <AppContext.Provider
       value={{
         session,
+        authReady,
         drivers,
         hubs,
         approvalRequests,
@@ -633,6 +798,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         dismissToast,
         login,
         logout,
+        ownerExists,
+        setupOwner,
+        resetPassword,
         submitNewDriverRequest,
         submitEditDriverRequest,
         submitDraftRequest,
@@ -648,7 +816,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         requestEmailChange,
         verifyEmailChange,
         rejectEmailChange,
-        resetDemoData,
       }}
     >
       {children}
@@ -658,8 +825,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
 export function useApp() {
   const ctx = useContext(AppContext);
-  if (!ctx) {
-    throw new Error('useApp must be used within AppProvider');
-  }
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
   return ctx;
 }

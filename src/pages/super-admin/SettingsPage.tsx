@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Bell, RotateCcw, Save, Mail, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Bell, Save, Mail, ArrowRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const SettingsPage: React.FC = () => {
-  const { showToast, resetDemoData } = useApp();
+  const { showToast } = useApp();
   const [requireDocVerification, setRequireDocVerification] = useState(true);
   const [requireEditApproval, setRequireEditApproval] = useState(true);
   const [notifyOnSubmission, setNotifyOnSubmission] = useState(true);
@@ -125,21 +125,6 @@ export const SettingsPage: React.FC = () => {
         </Link>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm">
-        <div>
-          <p className="text-sm font-bold text-slate-900">Reset Frontend Demo Data</p>
-          <p className="text-xs text-slate-500">
-            Clear localStorage changes and restore default drivers, hubs, and requests.
-          </p>
-        </div>
-        <button
-          onClick={resetDemoData}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>Reset Demo Data</span>
-        </button>
-      </div>
     </div>
   );
 };

@@ -1,22 +1,34 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, UserCog, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const AdminLoginPage: React.FC = () => {
-  const { login, showToast } = useApp();
+  const { login, showToast, session, resetPassword } = useApp();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('priya.sharma@shishumandir.org');
-  const [password, setPassword] = useState('Admin@2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  if (session?.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    login('admin', email);
-    navigate('/admin/dashboard');
+    setError('');
+    setBusy(true);
+    try {
+      await login('admin', email, password);
+      navigate('/admin/dashboard');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -167,11 +179,16 @@ export const AdminLoginPage: React.FC = () => {
               </button>
             </div>
 
+            {error && (
+              <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-medium text-red-700">{error}</p>
+            )}
+
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#168D45] px-4 py-3 text-sm font-semibold text-white shadow-md hover:bg-[#0D642F] transition-all cursor-pointer"
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#168D45] px-4 py-3 text-sm font-semibold text-white shadow-md hover:bg-[#0D642F] transition-all cursor-pointer disabled:opacity-60"
             >
-              <span>Login to Admin Dashboard</span>
+              <span>{busy ? 'Signing in...' : 'Login to Admin Dashboard'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
 
@@ -188,22 +205,24 @@ export const AdminLoginPage: React.FC = () => {
 
           {forgotOpen && (
             <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-xs text-indigo-900">
-              <p className="font-semibold">Password Reset Simulation</p>
+              <p className="font-semibold">Reset your password</p>
               <p className="mt-1 text-indigo-800">
-                In production, a reset link would be sent to <strong>{email}</strong>.
+                We will e-mail a reset link to <strong>{email || 'the e-mail typed above'}</strong>.
               </p>
               <button
-                onClick={() => {
-                  setForgotOpen(false);
-                  showToast({
-                    type: 'info',
-                    title: 'Reset Link Sent (Demo)',
-                    message: `Check ${email} for instructions.`,
-                  });
+                onClick={async () => {
+                  if (!email) return setError('Type your e-mail above first.');
+                  try {
+                    await resetPassword(email);
+                    setForgotOpen(false);
+                    showToast({ type: 'info', title: 'Reset link sent', message: `If ${email} has an account, a reset link is on its way.` });
+                  } catch (err) {
+                    setError((err as Error).message);
+                  }
                 }}
                 className="mt-2 font-semibold underline"
               >
-                Send Demo Reset Notification
+                Send reset link
               </button>
             </div>
           )}

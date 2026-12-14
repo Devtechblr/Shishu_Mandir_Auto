@@ -43,6 +43,8 @@ export interface Driver {
   absenceDate?: string;
   absenceReason?: string;
   rating: number;
+  /** true when the driver has an account in the driver app */
+  appRegistered?: boolean;
   documents: {
     aadhaar: DriverDocument;
     licence: DriverDocument;

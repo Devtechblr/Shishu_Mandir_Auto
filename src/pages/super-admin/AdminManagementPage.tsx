@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { UserPlus, Eye, Pencil, Power, X } from 'lucide-react';
+import { UserPlus, Eye, EyeOff, Pencil, Power, X, KeyRound, Copy, Check, Mail } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AdminAccount } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
 
 export const AdminManagementPage: React.FC = () => {
-  const { admins, hubs, addAdmin, updateAdmin, toggleAdminStatus } = useApp();
+  const { admins, hubs, addAdmin, updateAdmin, toggleAdminStatus, resetPassword, showToast } = useApp();
 
   const [showModal, setShowModal] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState<AdminAccount | null>(null);
@@ -16,6 +16,24 @@ export const AdminManagementPage: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [assignedHub, setAssignedHub] = useState(hubs[0]?.name || '');
   const [role, setRole] = useState<'admin' | 'registration-admin'>('admin');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  // shown once after creating, so the Super Admin can pass the details on
+  const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // easy to read out or type: no 0/O, 1/l/I
+  const generatePassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const n = crypto.getRandomValues(new Uint32Array(10));
+    const pw = Array.from(n, (x) => chars[x % chars.length]).join('') + '@' + (n[0] % 90 + 10);
+    setPassword(pw);
+    setConfirm(pw);
+    setShowPw(true);
+  };
   const roleName = (r?: string) => (r === 'registration-admin' ? 'Registration Admin' : 'Admin');
 
   const openAdd = () => {
@@ -25,6 +43,10 @@ export const AdminManagementPage: React.FC = () => {
     setPhone('');
     setAssignedHub(hubs[0]?.name || '');
     setRole('admin');
+    setPassword('');
+    setConfirm('');
+    setShowPw(false);
+    setFormError('');
     setShowModal(true);
   };
 
@@ -35,17 +57,51 @@ export const AdminManagementPage: React.FC = () => {
     setPhone(admin.phone);
     setAssignedHub(admin.assignedHub);
     setRole(admin.role === 'registration-admin' ? 'registration-admin' : 'admin');
+    setFormError('');
     setShowModal(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
     if (editingAdmin) {
       updateAdmin(editingAdmin.id, { name, email, phone, assignedHub });
-    } else {
-      addAdmin({ name, email, phone, assignedHub, status: 'Active', role });
+      setShowModal(false);
+      return;
     }
-    setShowModal(false);
+    if (password.length < 8) return setFormError('Use a password of at least 8 characters.');
+    if (password !== confirm) return setFormError('The two passwords do not match.');
+    setBusy(true);
+    try {
+      await addAdmin({ name, email, phone, assignedHub, status: 'Active', role }, password);
+      setShowModal(false);
+      setCopied(false);
+      setCreated({ name, email: email.trim(), password });
+    } catch (err) {
+      setFormError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyDetails = async () => {
+    if (!created) return;
+    const text = `Shishu Mandir admin panel\nhttps://shishu-mandir-admin.web.app\nE-mail: ${created.email}\nPassword: ${created.password}\nYou can change it with "Forgot password?" on the sign-in page.`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      showToast({ type: 'error', title: 'Could not copy', message: 'Please write the details down instead.' });
+    }
+  };
+
+  const sendReset = async (a: AdminAccount) => {
+    try {
+      await resetPassword(a.email);
+      showToast({ type: 'success', title: 'Reset link sent', message: `${a.name} will get an e-mail at ${a.email} to set a new password.` });
+    } catch (err) {
+      showToast({ type: 'error', title: 'Not sent', message: (err as Error).message });
+    }
   };
 
   return (
@@ -206,7 +262,7 @@ export const AdminManagementPage: React.FC = () => {
       {/* Add/Edit Admin Modal */}
       {showModal && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <h3 className="text-lg font-bold text-slate-900 font-heading">
                 {editingAdmin ? 'Edit Admin Account' : 'Add New Admin'}
@@ -281,6 +337,61 @@ export const AdminManagementPage: React.FC = () => {
                   ))}
                 </select>
               </div>
+              {!editingAdmin && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <KeyRound className="h-3.5 w-3.5 text-[#0D642F]" /> Login password *
+                    </p>
+                    <button
+                      type="button"
+                      onClick={generatePassword}
+                      className="text-xs font-semibold text-[#0D642F] hover:underline cursor-pointer"
+                    >
+                      Generate one
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showPw ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="At least 8 characters"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 pr-10 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw(!showPw)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                    >
+                      {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    placeholder="Type the password again"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm"
+                  />
+                  <p className="text-[11px] leading-relaxed text-slate-500">
+                    Give this password to the admin. They can change it any time with “Forgot password?” on the sign-in page.
+                  </p>
+                </div>
+              )}
+
+              {formError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {formError}
+                </p>
+              )}
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -291,12 +402,62 @@ export const AdminManagementPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-purple-700 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-800 cursor-pointer"
+                  disabled={busy}
+                  className="rounded-xl bg-[#0D642F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B5528] disabled:opacity-60 cursor-pointer"
                 >
-                  {editingAdmin ? 'Save Changes' : 'Create Admin'}
+                  {busy ? 'Creating…' : editingAdmin ? 'Save Changes' : 'Create Admin'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Details to give the new admin */}
+      {created && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-[#0D642F]">
+                <Check className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Account created</h3>
+                <p className="text-xs text-slate-500">Give these sign-in details to {created.name}.</p>
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-sm">
+              <p className="flex justify-between gap-3">
+                <span className="text-slate-500">Sign-in page</span>
+                <span className="font-medium text-slate-900 break-all text-right">shishu-mandir-admin.web.app</span>
+              </p>
+              <p className="flex justify-between gap-3">
+                <span className="text-slate-500">E-mail</span>
+                <span className="font-medium text-slate-900 break-all text-right">{created.email}</span>
+              </p>
+              <p className="flex justify-between gap-3">
+                <span className="text-slate-500">Password</span>
+                <span className="font-mono font-semibold text-slate-900 break-all text-right">{created.password}</span>
+              </p>
+            </div>
+            <p className="text-xs text-slate-500">
+              This password is shown only now. The admin can change it with “Forgot password?” on the sign-in page.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={copyDetails}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                {copied ? <Check className="h-4 w-4 text-[#0D642F]" /> : <Copy className="h-4 w-4" />}
+                {copied ? 'Copied' : 'Copy details'}
+              </button>
+              <button
+                onClick={() => setCreated(null)}
+                className="rounded-xl bg-[#0D642F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B5528] cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -341,7 +502,13 @@ export const AdminManagementPage: React.FC = () => {
                 {viewingAdmin.lastActive}
               </p>
             </div>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                onClick={() => sendReset(viewingAdmin)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <Mail className="h-4 w-4" /> Send password reset link
+              </button>
               <button
                 onClick={() => setViewingAdmin(null)}
                 className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white cursor-pointer"

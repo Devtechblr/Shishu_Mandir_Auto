@@ -93,7 +93,8 @@ interface AppContextType {
   approveRequest: (requestId: string) => void;
   rejectRequest: (requestId: string, reason: string) => void;
   toggleDriverStatus: (driverId: string) => void;
-  addAdmin: (admin: Omit<AdminAccount, 'id' | 'joinedDate' | 'lastActive' | 'avatarUrl'>) => void;
+  /** creates the login with the password the Super Admin chose; rejects with a readable message */
+  addAdmin: (admin: Omit<AdminAccount, 'id' | 'joinedDate' | 'lastActive' | 'avatarUrl'>, password: string) => Promise<void>;
   updateAdmin: (id: string, updates: Partial<AdminAccount>) => void;
   toggleAdminStatus: (id: string) => void;
   addHub: (hub: Omit<Hub, 'id' | 'establishedDate'>) => void;
@@ -693,13 +694,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   // ---------- admins ----------
-  const addAdmin = (admin: Omit<AdminAccount, 'id' | 'joinedDate' | 'lastActive' | 'avatarUrl'>) => {
-    (async () => {
+  const addAdmin = async (admin: Omit<AdminAccount, 'id' | 'joinedDate' | 'lastActive' | 'avatarUrl'>, password: string) => {
+    try {
       const email = admin.email.trim();
-      // a random first password; the new admin sets their own from the e-mail we send
-      const tempPassword = crypto.getRandomValues(new Uint32Array(4)).join('-') + 'Aa!';
+      if (password.length < 8) throw new Error('Use a password of at least 8 characters.');
+      // created on a second Firebase app so the Super Admin stays signed in
       const uid = await withSecondaryApp(async (secondaryAuth) => {
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, tempPassword);
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         await signOut(secondaryAuth);
         return cred.user.uid;
       });
@@ -711,14 +712,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         lastActive: 'Never',
         avatarUrl: avatarFor(admin.name, '1e3a8a'),
       });
-      await sendPasswordResetEmail(auth, email).catch(() => {});
       addLog('Created new Admin account', `${admin.name} (${email})`, 'admin');
       showToast({
         type: 'success',
         title: 'Admin Account Created',
-        message: `${admin.name} will get an e-mail at ${email} to set their password.`,
+        message: `Give ${admin.name} the e-mail ${email} and the password you set.`,
       });
-    })().catch((e) => showToast({ type: 'error', title: 'Could not create the admin', message: friendly(e) }));
+    } catch (e) {
+      throw new Error(e instanceof Error && !(e as any).code ? e.message : friendly(e));
+    }
   };
 
   const updateAdmin = (id: string, updates: Partial<AdminAccount>) => {

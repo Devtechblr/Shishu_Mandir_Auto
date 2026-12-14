@@ -9,55 +9,6 @@ import type { UserRole } from '../../types';
 export const homeFor = (role: UserRole) =>
   role === 'super-admin' ? '/super-admin/dashboard' : role === 'registration-admin' ? '/registration/dashboard' : '/admin/dashboard';
 
-const GREEN = '#0D642F';
-const GOLD = '#F5A614';
-
-// An auto-rickshaw on a road, drawn for this page
-const AutoIllustration: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 360 210" className={className} aria-hidden="true">
-    {/* road */}
-    <rect x="0" y="184" width="360" height="3" rx="1.5" fill="rgba(255,255,255,0.18)" />
-    <g className="login-road">
-      {[0, 60, 120, 180, 240, 300, 360].map((x) => (
-        <rect key={x} x={x} y="196" width="30" height="3" rx="1.5" fill="rgba(245,166,20,0.55)" />
-      ))}
-    </g>
-    {/* shadow */}
-    <ellipse cx="170" cy="184" rx="125" ry="6" fill="rgba(0,0,0,0.25)" />
-    {/* rounded auto canopy */}
-    <path d="M104 128 V78 Q108 30 176 28 H246 Q290 30 292 76 V128 Z" fill={GOLD} />
-    <path d="M104 78 Q108 30 176 28 H246 Q290 30 292 76 V84 H104 Z" fill="#E39A12" />
-    {/* open passenger side with seat */}
-    <path d="M160 128 V92 Q160 84 168 84 H272 Q280 84 280 92 V128 Z" fill="#073619" />
-    <rect x="196" y="104" width="76" height="16" rx="6" fill="#0E6B33" />
-    <rect x="262" y="90" width="12" height="34" rx="5" fill="#0E6B33" />
-    {/* driver: windshield on the front of the canopy */}
-    <path d="M104 80 Q80 86 74 126 H104 Z" fill="#DCEFE3" />
-    <path d="M100 88 Q84 94 80 122 H100 Z" fill="#B9DDC7" />
-    {/* handlebar */}
-    <path d="M100 112 L120 104" stroke="#073619" strokeWidth="5" strokeLinecap="round" />
-    {/* body: tapered nose down to the single front wheel */}
-    <path d="M54 162 Q52 134 76 126 H292 Q302 126 302 138 V162 Q302 170 294 170 H62 Q54 170 54 162 Z" fill="#FFFFFF" />
-    <rect x="54" y="146" width="248" height="6" fill={GREEN} />
-    {/* front mudguard */}
-    <path d="M44 172 Q48 146 74 146 Q98 146 102 172" fill="none" stroke={GOLD} strokeWidth="6" strokeLinecap="round" />
-    {/* headlight */}
-    <circle cx="62" cy="134" r="7" fill={GOLD} />
-    <circle cx="62" cy="134" r="3" fill="#FFF6DE" />
-    {/* wheels: one small at the front, a larger one at the back */}
-    {[
-      [73, 172, 15],
-      [254, 170, 21],
-    ].map(([cx, cy, r]) => (
-      <g key={cx}>
-        <circle cx={cx} cy={cy} r={r} fill="#10261A" />
-        <circle cx={cx} cy={cy} r={r * 0.45} fill="#E9EFEA" />
-        <circle cx={cx} cy={cy} r={r * 0.15} fill="#10261A" />
-      </g>
-    ))}
-  </svg>
-);
-
 export const LoginPage: React.FC = () => {
   const { login, showToast, session, authReady, ownerExists, setupOwner, resetPassword } = useApp();
   const navigate = useNavigate();
@@ -151,14 +102,6 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] lg:grid lg:grid-cols-[1.1fr_1fr]">
-      <style>{`
-        @keyframes loginRoad { from { transform: translateX(0) } to { transform: translateX(-60px) } }
-        .login-road { animation: loginRoad 1.6s linear infinite; }
-        @keyframes loginBob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
-        .login-bob { animation: loginBob 1.6s ease-in-out infinite; }
-        @media (prefers-reduced-motion: reduce) { .login-road, .login-bob { animation: none } }
-      `}</style>
-
       {/* ===== Brand scene (desktop) / header band (phone) ===== */}
       <section className="relative overflow-hidden bg-[#062912] text-white">
         {/* layered background */}
@@ -186,7 +129,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           {/* headline */}
-          <div className="mt-8 lg:mt-auto">
+          <div className="mt-8 lg:my-auto">
             <h2 className="font-heading text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-[46px]">
               Driving women
               <br className="hidden sm:block" /> towards <span className="text-[#F5A614]">independence.</span>
@@ -196,13 +139,8 @@ export const LoginPage: React.FC = () => {
             </p>
           </div>
 
-          {/* illustration */}
-          <div className="login-bob mt-8 hidden max-w-[340px] lg:block">
-            <AutoIllustration className="w-full drop-shadow-2xl" />
-          </div>
-
           {/* who signs in here */}
-          <div className="mt-10 hidden gap-3 lg:grid lg:grid-cols-3">
+          <div className="hidden gap-3 lg:grid lg:grid-cols-3">
             {roles.map(({ icon: Icon, t, d }) => (
               <div key={t} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-sm">
                 <Icon className="h-5 w-5 text-[#F5A614]" />

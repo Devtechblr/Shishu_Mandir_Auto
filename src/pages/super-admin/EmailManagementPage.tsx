@@ -196,7 +196,6 @@ export const EmailManagementPage: React.FC = () => {
         <Breadcrumb
           items={[
             { label: 'Dashboard', to: '/super-admin/dashboard' },
-            { label: 'Settings', to: '/super-admin/settings' },
             { label: 'Email Management' },
           ]}
         />

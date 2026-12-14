@@ -12,7 +12,6 @@ import {
   X,
   ShieldCheck,
   UserCog,
-  Settings,
   BarChart3,
   Bell,
   PanelLeftClose,
@@ -42,6 +41,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
   const isRegAdmin = role === 'registration-admin';
   const openApplications = applications.filter((a) => a.status === 'In Progress').length;
   const roleTitle = isSuperAdmin ? 'Super Admin' : isRegAdmin ? 'Registration Admin' : 'Hub Admin';
+  const bellCount = isSuperAdmin || isRegAdmin ? openApplications : pendingCount;
+  const bellTitle = isSuperAdmin || isRegAdmin ? 'Applications in progress' : 'Approval Requests';
   const basePath = isSuperAdmin ? '/super-admin' : isRegAdmin ? '/registration' : '/admin';
 
   const adminNav = [
@@ -62,26 +63,15 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
     { label: 'Dashboard', to: '/super-admin/dashboard', icon: LayoutDashboard },
     { label: 'Driver Management', to: '/super-admin/drivers', icon: Users },
     {
-      label: 'Approval Management',
-      to: '/super-admin/approvals',
-      icon: ClipboardCheck,
-      badge: pendingCount > 0 ? pendingCount : undefined,
-    },
-    {
-      label: 'Driver Applications',
-      to: '/super-admin/applications',
+      label: 'Driver & Application Status',
+      to: '/super-admin/status',
       icon: ListChecks,
       badge: openApplications > 0 ? openApplications : undefined,
     },
-    { label: 'Hubs', to: '/super-admin/hubs', icon: MapPin },
-    { label: 'Admin Management', to: '/super-admin/admins', icon: UserCog },
-    { label: 'Reports & Analytics', to: '/super-admin/reports', icon: BarChart3 },
-    { label: 'Settings', to: '/super-admin/settings', icon: Settings },
-    {
-      label: 'Email Management',
-      to: '/super-admin/settings/email-management',
-      icon: Mail,
-    },
+    { label: 'Hub Management', to: '/super-admin/hubs', icon: MapPin },
+    { label: 'Reports', to: '/super-admin/reports', icon: BarChart3 },
+    { label: 'Email Management', to: '/super-admin/settings/email-management', icon: Mail },
+    { label: 'Admin Accounts', to: '/super-admin/admins', icon: UserCog },
     { label: 'Profile', to: '/super-admin/profile', icon: UserCircle },
   ];
 
@@ -304,17 +294,21 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
             <button
               onClick={() =>
                 navigate(
-                  isSuperAdmin ? '/super-admin/approvals' : '/admin/approvals'
+                  isSuperAdmin
+                    ? '/super-admin/status'
+                    : isRegAdmin
+                      ? '/registration/applications'
+                      : '/admin/approvals'
                 )
               }
               className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="Approval Requests"
-              aria-label="Approval Requests"
+              title={bellTitle}
+              aria-label={bellTitle}
             >
               <Bell className="h-4 w-4" />
-              {pendingCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#F5A614] text-[10px] font-bold text-slate-950">
-                  {pendingCount}
+              {bellCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#F5A614] text-[10px] font-bold text-slate-950">
+                  {bellCount}
                 </span>
               )}
             </button>

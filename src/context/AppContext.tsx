@@ -108,6 +108,8 @@ interface AppContextType {
   rejectEmailChange: (requestId: string) => void;
   // new driver applications (Registration Admin)
   applications: DriverApplication[];
+  /** every daily entry from the driver app, with the driver's phone (= driver id) */
+  dailyEntries: { driverId: string; date: string; km: number; earnings: number }[];
   createApplication: (
     data: Omit<DriverApplication, 'id' | 'stage' | 'status' | 'steps' | 'createdBy' | 'createdById' | 'createdAt' | 'updatedAt'>
   ) => Promise<string>;
@@ -359,6 +361,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [session?.userId]);
 
   // ---------- drivers = trust's record + driver app account + daily entries ----------
+  const dailyEntries = useMemo(() => {
+    const phoneByUid = new Map(accounts.map((a) => [a.uid, a.phone]));
+    return entries
+      .filter((e) => phoneByUid.has(e.uid))
+      .map((e) => ({ driverId: phoneByUid.get(e.uid)!, date: e.date, km: e.km, earnings: e.earnings }));
+  }, [entries, accounts]);
+
   const drivers = useMemo<Driver[]>(() => {
     const byPhone = new Map<string, Driver>();
     for (const r of records) byPhone.set(r.id, r);
@@ -974,6 +983,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         verifyEmailChange,
         rejectEmailChange,
         applications,
+        dailyEntries,
         createApplication,
         recordStep,
         allotAuto,

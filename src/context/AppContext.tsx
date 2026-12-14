@@ -27,6 +27,7 @@ import {
   addDoc,
   collection,
   collectionGroup,
+  deleteDoc,
   doc,
   getDoc,
   limit,
@@ -44,6 +45,7 @@ import { auth, db, isPhone, normalizePhone, withSecondaryApp } from '../lib/fire
 import { formatRegistrationNumber, nextStage, stepByKey } from '../lib/applicationSteps';
 import {
   ActivityLog,
+  Announcement,
   AdminAccount,
   ApplicationStepKey,
   ApprovalRequest,
@@ -110,6 +112,10 @@ interface AppContextType {
   applications: DriverApplication[];
   /** every daily entry from the driver app, with the driver's phone (= driver id) */
   dailyEntries: { driverId: string; date: string; km: number; earnings: number }[];
+  /** messages to all drivers, shown in the driver app's bell (newest first) */
+  announcements: Announcement[];
+  sendAnnouncement: (a: { title: string; message: string; date: string }) => Promise<void>;
+  deleteAnnouncement: (id: string) => Promise<void>;
   createApplication: (
     data: Omit<DriverApplication, 'id' | 'stage' | 'status' | 'steps' | 'createdBy' | 'createdById' | 'createdAt' | 'updatedAt'>
   ) => Promise<string>;
@@ -253,6 +259,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [emailChangeHistory, setEmailChangeHistory] = useState<EmailChangeRequest[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [applications, setApplications] = useState<DriverApplication[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
 
   const showToast = (toast: Omit<ToastMessage, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -354,6 +361,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
     listen(collection(db, 'applications'), (id, d) => ({ ...d, id }) as DriverApplication, (v) =>
       setApplications(v.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')))
+    );
+    listen(
+      collection(db, 'announcements'),
+      (id, d) => ({
+        id,
+        date: d.date || '',
+        title: d.title || '',
+        message: d.message || '',
+        sentBy: d.sentBy || '',
+        sentAt: d.createdAt?.toMillis ? new Date(d.createdAt.toMillis()).toISOString() : '',
+      }),
+      (v: Announcement[]) => setAnnouncements(v.sort((a, b) => (b.date + b.sentAt).localeCompare(a.date + a.sentAt)))
     );
     subs.push(onSnapshot(doc(db, 'settings', 'org'), (s) => setOrganizationEmail(s.data()?.organizationEmail || ''), () => {}));
 
@@ -805,6 +824,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     at: nowStamp(),
   });
 
+  const sendAnnouncement: AppContextType['sendAnnouncement'] = async ({ title, message, date }) => {
+    if (session?.role !== 'super-admin') throw new Error('Only the Super Admin can send notifications.');
+    if (title.trim().length < 3) throw new Error('Enter a title.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Pick the date to show it.');
+    await addDoc(collection(db, 'announcements'), {
+      title: title.trim().slice(0, 120),
+      message: message.trim().slice(0, 1000),
+      date,
+      sentBy: session.name,
+      createdAt: serverTimestamp(),
+    });
+    showToast({ type: 'success', title: 'Notification sent', message: 'Drivers will see it in the app.' });
+  };
+
+  const deleteAnnouncement: AppContextType['deleteAnnouncement'] = async (id) => {
+    await deleteDoc(doc(db, 'announcements', id));
+    showToast({ type: 'info', title: 'Notification removed', message: 'Drivers will no longer see it.' });
+  };
+
   const createApplication: AppContextType['createApplication'] = async (data) => {
     const phone = normalizePhone(data.phone);
     if (!isPhone(phone)) throw new Error("Enter the applicant's 10-digit mobile number.");
@@ -984,6 +1022,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         rejectEmailChange,
         applications,
         dailyEntries,
+        announcements,
+        sendAnnouncement,
+        deleteAnnouncement,
         createApplication,
         recordStep,
         allotAuto,

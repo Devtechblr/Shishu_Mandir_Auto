@@ -18,6 +18,7 @@ import {
   PanelLeftOpen,
   FilePlus2,
   ListChecks,
+  BellRing,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
@@ -67,6 +68,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
       icon: ListChecks,
       badge: openApplications > 0 ? openApplications : undefined,
     },
+    { label: 'Driver Notifications', to: '/super-admin/notifications', icon: BellRing },
     { label: 'Reports', to: '/super-admin/reports', icon: BarChart3 },
     { label: 'Admin Accounts', to: '/super-admin/admins', icon: UserCog },
     { label: 'Profile', to: '/super-admin/profile', icon: UserCircle },

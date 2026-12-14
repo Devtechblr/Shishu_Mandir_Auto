@@ -187,3 +187,14 @@ export interface DriverApplication {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface Announcement {
+  id: string;
+  /** YYYY-MM-DD: drivers see it from this day */
+  date: string;
+  title: string;
+  message: string;
+  sentBy: string;
+  /** ISO time it was sent (empty for old ones added in the Firebase console) */
+  sentAt: string;
+}

@@ -14,6 +14,7 @@ import { AdminApprovalsPage } from './pages/admin/AdminApprovalsPage';
 
 import { SuperAdminDashboardPage } from './pages/super-admin/SuperAdminDashboardPage';
 import { StatusOverviewPage } from './pages/super-admin/StatusOverviewPage';
+import { DriverNotificationsPage } from './pages/super-admin/DriverNotificationsPage';
 import { AdminManagementPage } from './pages/super-admin/AdminManagementPage';
 
 import { DriverManagementPage } from './pages/shared/DriverManagementPage';
@@ -107,6 +108,7 @@ export function App() {
             <Route path="analytics/distance" element={<DistanceAnalyticsPage />} />
             <Route path="analytics/earnings" element={<EarningsAnalyticsPage />} />
             <Route path="status" element={<StatusOverviewPage />} />
+            <Route path="notifications" element={<DriverNotificationsPage />} />
             <Route path="applications" element={<ApplicationsPage basePath="/super-admin" canCreate />} />
             <Route path="applications/new" element={<NewApplicationPage basePath="/super-admin" />} />
             <Route path="applications/:id" element={<ApplicationDetailPage basePath="/super-admin" canAct />} />

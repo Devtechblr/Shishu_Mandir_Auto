@@ -5,7 +5,6 @@ import {
   UserCheck,
   UserX,
   MapPin,
-  UserPlus,
   ClipboardCheck,
   FileSpreadsheet,
   ArrowRight,
@@ -65,13 +64,6 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            to="/admin/drivers/add"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#168D45] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0D642F] transition-colors"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>Add Driver</span>
-          </Link>
-          <Link
             to="/admin/reports"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
@@ -124,20 +116,7 @@ export const AdminDashboardPage: React.FC = () => {
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
           Quick Actions
         </h2>
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link
-            to="/admin/drivers/add"
-            className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 hover:border-indigo-300 hover:bg-indigo-50/40 transition-all"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-950 text-white">
-              <UserPlus className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 truncate">Register Driver</p>
-              <p className="text-xs text-slate-500 truncate">New onboarding</p>
-            </div>
-          </Link>
-
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-3 gap-3">
           <Link
             to="/admin/approvals"
             className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 hover:border-purple-300 hover:bg-purple-50/40 transition-all"

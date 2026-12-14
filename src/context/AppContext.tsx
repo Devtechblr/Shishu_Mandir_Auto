@@ -80,7 +80,6 @@ interface AppContextType {
   ownerExists: () => Promise<boolean>;
   setupOwner: (name: string, email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  submitNewDriverRequest: (driverData: Driver, asDraft?: boolean) => ApprovalRequest;
   submitEditDriverRequest: (
     driverId: string,
     previousData: Partial<Driver>,
@@ -544,32 +543,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await setDoc(doc(db, 'approvalRequests', req.requestId), clean({ ...req, requestId: undefined }));
   };
 
-  const submitNewDriverRequest = (driverData: Driver, asDraft = false): ApprovalRequest => {
-    const phone = normalizePhone(driverData.phone);
-    const req = makeRequest('New Registration', phone, driverData.fullName, asDraft, { ...driverData, id: phone, phone });
-    if (!isPhone(phone)) {
-      showToast({ type: 'error', title: 'Phone number needed', message: "Enter the driver's 10-digit mobile number. The driver logs in to the app with it." });
-      return req;
-    }
-    if (drivers.some((d) => d.id === phone)) {
-      showToast({ type: 'error', title: 'Driver already exists', message: `A driver with phone ${phone} is already in the system.` });
-      return req;
-    }
-    (async () => {
-      const { files: f, rest } = await splitFiles(req.proposedData);
-      await saveRequest({ ...req, proposedData: rest }, f);
-      addLog(asDraft ? 'Saved new driver draft' : 'Submitted new driver registration', `${driverData.fullName} (${req.requestId})`, 'registration');
-      showToast({
-        type: 'success',
-        title: asDraft ? 'Saved as Draft' : 'Submitted for Super Admin Approval',
-        message: asDraft
-          ? `Draft ${req.requestId} saved. You can submit it later from Approval Requests.`
-          : `Request ${req.requestId} is now Pending Approval by Super Admin.`,
-      });
-    })().catch(fail('Could not save the request'));
-    return req;
-  };
-
   const submitEditDriverRequest = (
     driverId: string,
     previousData: Partial<Driver>,
@@ -986,7 +959,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ownerExists,
         setupOwner,
         resetPassword,
-        submitNewDriverRequest,
         submitEditDriverRequest,
         submitDraftRequest,
         approveRequest,

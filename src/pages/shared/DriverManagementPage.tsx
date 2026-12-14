@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
-  UserPlus,
   Download,
   Eye,
   Pencil,
@@ -123,15 +122,6 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
             <span>Download Excel</span>
           </button>
 
-          {isAdmin && (
-            <Link
-              to="/admin/drivers/add"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#168D45] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0D642F] transition-colors"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>Add New Driver</span>
-            </Link>
-          )}
         </div>
       </div>
 

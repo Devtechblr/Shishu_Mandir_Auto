@@ -61,7 +61,7 @@ export const PortalSelector: React.FC = () => {
               Admin Operations Portal
             </h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Manage hub drivers, register new women auto drivers, submit profile updates,
+              Manage hub drivers, mark attendance, submit profile updates,
               track approval requests, and export Excel reports.
             </p>
             <div className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#0D642F] group-hover:gap-3 transition-all">

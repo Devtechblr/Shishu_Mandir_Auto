@@ -9,7 +9,6 @@ import { AdminLoginPage } from './pages/auth/AdminLoginPage';
 import { SuperAdminLoginPage } from './pages/auth/SuperAdminLoginPage';
 
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { AddDriverPage } from './pages/admin/AddDriverPage';
 import { EditDriverPage } from './pages/admin/EditDriverPage';
 import { AdminApprovalsPage } from './pages/admin/AdminApprovalsPage';
 
@@ -81,7 +80,6 @@ export function App() {
               path="drivers/absent"
               element={<FilteredDriversPage role="admin" mode="absent" />}
             />
-            <Route path="drivers/add" element={<AddDriverPage />} />
             <Route path="drivers/edit/:id" element={<EditDriverPage />} />
             <Route path="approvals" element={<AdminApprovalsPage />} />
             <Route path="hubs" element={<HubManagementPage role="admin" />} />

@@ -3,7 +3,6 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
-  UserPlus,
   ClipboardCheck,
   MapPin,
   FileSpreadsheet,
@@ -48,7 +47,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
   const adminNav = [
     { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'Driver Management', to: '/admin/drivers', icon: Users },
-    { label: 'Add Driver', to: '/admin/drivers/add', icon: UserPlus },
     {
       label: 'Approval Requests',
       to: '/admin/approvals',

@@ -15,7 +15,7 @@
 //    settings/org                     organization e-mail
 //    settings/owner                   who the first Super Admin is
 // =====================================================================
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -33,6 +33,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -40,11 +41,15 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db, isPhone, normalizePhone, withSecondaryApp } from '../lib/firebase';
+import { formatRegistrationNumber, nextStage, stepByKey } from '../lib/applicationSteps';
 import {
   ActivityLog,
   AdminAccount,
+  ApplicationStepKey,
   ApprovalRequest,
   AuthSession,
+  AutoAllotment,
+  DriverApplication,
   Driver,
   DriverDocument,
   EmailChangeRequest,
@@ -102,6 +107,18 @@ interface AppContextType {
   }) => EmailChangeRequest;
   verifyEmailChange: (requestId: string) => void;
   rejectEmailChange: (requestId: string) => void;
+  // new driver applications (Registration Admin)
+  applications: DriverApplication[];
+  createApplication: (
+    data: Omit<DriverApplication, 'id' | 'stage' | 'status' | 'steps' | 'createdBy' | 'createdById' | 'createdAt' | 'updatedAt'>
+  ) => Promise<string>;
+  recordStep: (
+    applicationId: string,
+    step: ApplicationStepKey,
+    outcome: 'pass' | 'fail',
+    details: { reason?: string; notes?: string; dlNumber?: string }
+  ) => Promise<void>;
+  allotAuto: (applicationId: string, auto: AutoAllotment, notes?: string) => Promise<string>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -234,6 +251,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [organizationEmail, setOrganizationEmail] = useState('');
   const [emailChangeHistory, setEmailChangeHistory] = useState<EmailChangeRequest[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [applications, setApplications] = useState<DriverApplication[]>([]);
 
   const showToast = (toast: Omit<ToastMessage, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -244,30 +262,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const fail = (title: string) => (e: unknown) => showToast({ type: 'error', title, message: friendly(e) });
 
   // ---------- sign-in state ----------
+  // while the first Super Admin is being set up, the account exists before its admin record
+  const settingUp = useRef(false);
+
+  const loadSession = async (uid: string, fallbackEmail: string) => {
+    const a = (await getDoc(doc(db, 'admins', uid))).data();
+    if (!a || a.status !== 'Active') {
+      await signOut(auth);
+      setSession(null);
+      return;
+    }
+    setSession({
+      role: a.role,
+      userId: uid,
+      name: a.name,
+      email: a.email || fallbackEmail,
+      assignedHub: a.assignedHub || undefined,
+      avatarUrl: a.avatarUrl || avatarFor(a.name, a.role === 'super-admin' ? '4c1d95' : '1e3a8a'),
+    });
+    updateDoc(doc(db, 'admins', uid), { lastActive: nowStamp() }).catch(() => {});
+  };
+
   useEffect(() => {
     return onAuthStateChanged(auth, async (user) => {
+      if (settingUp.current) return;
       if (!user) {
         setSession(null);
         setAuthReady(true);
         return;
       }
       try {
-        const snap = await getDoc(doc(db, 'admins', user.uid));
-        const a = snap.data();
-        if (!a || a.status !== 'Active') {
-          await signOut(auth);
-          setSession(null);
-        } else {
-          setSession({
-            role: a.role,
-            userId: user.uid,
-            name: a.name,
-            email: a.email || user.email || '',
-            assignedHub: a.assignedHub || undefined,
-            avatarUrl: a.avatarUrl || avatarFor(a.name, a.role === 'super-admin' ? '4c1d95' : '1e3a8a'),
-          });
-          updateDoc(doc(db, 'admins', user.uid), { lastActive: nowStamp() }).catch(() => {});
-        }
+        await loadSession(user.uid, user.email || '');
       } catch {
         setSession(null);
       }
@@ -325,6 +350,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     listen(query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(200)), (id, d) => ({ ...d, id }) as ActivityLog, setActivityLogs);
     listen(collection(db, 'emailChanges'), (id, d) => ({ ...d, requestId: id }) as EmailChangeRequest, (v) =>
       setEmailChangeHistory(v.sort((a, b) => (b.requestDate + b.requestId).localeCompare(a.requestDate + a.requestId)))
+    );
+    listen(collection(db, 'applications'), (id, d) => ({ ...d, id }) as DriverApplication, (v) =>
+      setApplications(v.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')))
     );
     subs.push(onSnapshot(doc(db, 'settings', 'org'), (s) => setOrganizationEmail(s.data()?.organizationEmail || ''), () => {}));
 
@@ -421,21 +449,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ? 'This account is not an admin of the Shishu Mandir panel.'
           : a.status !== 'Active'
             ? 'This admin account is switched off. Please contact the Super Admin.'
-            : role === 'super-admin'
-              ? 'This is an Admin account. Please use the Admin login.'
-              : 'This is a Super Admin account. Please use the Super Admin login.'
+            : `This is a${a.role === 'admin' ? 'n Admin' : a.role === 'super-admin' ? ' Super Admin' : ' Registration Admin'} account. Please use the ${
+                a.role === 'admin' ? 'Admin' : a.role === 'super-admin' ? 'Super Admin' : 'Registration Admin'
+              } login.`
       );
     }
     showToast({
       type: 'success',
-      title: role === 'super-admin' ? 'Welcome back, Super Admin' : 'Welcome back, Admin',
+      title: role === 'super-admin' ? 'Welcome back, Super Admin' : role === 'registration-admin' ? 'Welcome back, Registration Admin' : 'Welcome back, Admin',
       message: `Signed in as ${a.name}.`,
     });
   };
 
   const logout = () => {
-    signOut(auth).catch(() => {});
+    // stop the live data first, then sign out (avoids "permission denied" noise)
     setSession(null);
+    setTimeout(() => signOut(auth).catch(() => {}), 0);
     showToast({ type: 'info', title: 'Signed out', message: 'Your session has been ended safely.' });
   };
 
@@ -454,9 +483,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (name.trim().length < 2) throw new Error('Enter your full name.');
     if (await ownerExists()) throw new Error('The Super Admin account is already set up. Please sign in.');
     let uid: string;
+    settingUp.current = true;
     try {
       uid = (await createUserWithEmailAndPassword(auth, email.trim(), password)).user.uid;
     } catch (e) {
+      settingUp.current = false;
       throw new Error(friendly(e));
     }
     const batch = writeBatch(db);
@@ -476,11 +507,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await batch.commit();
     } catch (e) {
       await auth.currentUser?.delete().catch(() => {});
+      settingUp.current = false;
+      setSession(null);
       throw new Error(friendly(e));
     }
-    // reload the session with the new admin record
-    await signOut(auth);
-    await signInWithEmailAndPassword(auth, email.trim(), password);
+    settingUp.current = false;
+    await loadSession(uid, email.trim());
+    setAuthReady(true);
   };
 
   // ---------- driver requests ----------
@@ -673,7 +706,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await setDoc(doc(db, 'admins', uid), {
         ...clean(admin),
         email,
-        role: 'admin',
+        role: admin.role === 'registration-admin' ? 'registration-admin' : 'admin',
         joinedDate: today(),
         lastActive: 'Never',
         avatarUrl: avatarFor(admin.name, '1e3a8a'),
@@ -783,6 +816,158 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .catch(fail('Could not reject'));
   };
 
+  // ---------- new driver applications ----------
+  const me = () => ({
+    by: `${session?.name || 'Admin'} (${session?.role === 'super-admin' ? 'Super Admin' : 'Registration Admin'})`,
+    byId: session?.userId || '',
+    at: nowStamp(),
+  });
+
+  const createApplication: AppContextType['createApplication'] = async (data) => {
+    const phone = normalizePhone(data.phone);
+    if (!isPhone(phone)) throw new Error("Enter the applicant's 10-digit mobile number.");
+    if (data.fullName.trim().length < 2) throw new Error('Enter the full name.');
+    if (applications.some((a) => a.phone === phone && a.status === 'In Progress')) {
+      throw new Error(`An application for ${phone} is already in progress.`);
+    }
+    if (drivers.some((d) => d.id === phone)) throw new Error(`${phone} is already a registered driver.`);
+    const id = newId('APP');
+    const stamp = nowStamp();
+    await setDoc(
+      doc(db, 'applications', id),
+      clean({
+        ...data,
+        fullName: data.fullName.trim(),
+        phone,
+        stage: 'application',
+        status: 'In Progress',
+        steps: {},
+        createdBy: me().by,
+        createdById: me().byId,
+        createdAt: stamp,
+        updatedAt: stamp,
+      })
+    );
+    addLog('Created new driver application', `${data.fullName.trim()} (${id})`, 'registration');
+    showToast({ type: 'success', title: 'Application created', message: `${id}: next step is the application review.` });
+    return id;
+  };
+
+  const recordStep: AppContextType['recordStep'] = async (applicationId, step, outcome, details) => {
+    const app = applications.find((a) => a.id === applicationId);
+    const def = stepByKey(step);
+    if (!app || !def) throw new Error('Application not found.');
+    if (app.status !== 'In Progress' || app.stage !== step) throw new Error('This step is already done.');
+    const reason = (details.reason || '').trim();
+    if (outcome === 'fail' && reason.length < 3) throw new Error('Please enter the reason.');
+    const dlNumber = (details.dlNumber || '').trim().toUpperCase();
+    if (outcome === 'pass' && def.needsDlNumber && dlNumber.length < 5) throw new Error('Please enter the DL number.');
+    const record = clean({
+      outcome,
+      result: outcome === 'pass' ? def.passLabel : def.failLabel,
+      reason: outcome === 'fail' ? reason : undefined,
+      notes: (details.notes || '').trim() || undefined,
+      ...me(),
+    });
+    await updateDoc(doc(db, 'applications', applicationId), {
+      [`steps.${step}`]: record,
+      ...(outcome === 'pass' ? { stage: nextStage(step) } : { status: 'Rejected' }),
+      ...(outcome === 'pass' && def.needsDlNumber ? { dlNumber } : {}),
+      updatedAt: nowStamp(),
+    });
+    addLog(
+      `${def.title}: ${record.result}`,
+      `${app.fullName} (${applicationId})${outcome === 'fail' ? ' – ' + reason : ''}`,
+      outcome === 'pass' ? 'approval' : 'rejection'
+    );
+    showToast({
+      type: outcome === 'pass' ? 'success' : 'info',
+      title: `${def.title}: ${record.result}`,
+      message: outcome === 'pass' ? `${app.fullName} moves to the next step.` : `${app.fullName}'s application is closed.`,
+    });
+  };
+
+  // Step 6: auto allotted -> registration number, driver record, and the trust's list (so she can register in the app)
+  const allotAuto: AppContextType['allotAuto'] = async (applicationId, autoIn, notes) => {
+    const app = applications.find((a) => a.id === applicationId);
+    if (!app) throw new Error('Application not found.');
+    if (app.status !== 'In Progress' || app.stage !== 'auto-allotment') throw new Error('This application is not at the auto allotment step.');
+    const auto: AutoAllotment = {
+      autoNumber: autoIn.autoNumber.trim().toUpperCase(),
+      location: autoIn.location.trim(),
+      insuranceNumber: autoIn.insuranceNumber.trim().toUpperCase(),
+      fcNumber: autoIn.fcNumber.trim().toUpperCase(),
+    };
+    if (auto.autoNumber.length < 4) throw new Error('Enter the auto number.');
+    if (!auto.location) throw new Error('Enter the location.');
+    if (!auto.insuranceNumber) throw new Error('Enter the insurance number.');
+    if (!auto.fcNumber) throw new Error('Enter the FC number.');
+
+    const year = new Date().getFullYear();
+    const regNo = await runTransaction(db, async (tx) => {
+      const counterRef = doc(db, 'settings', 'counters');
+      const counter = await tx.get(counterRef);
+      const seq = (counter.exists() ? Number(counter.data().registrationSeq) || 0 : 0) + 1;
+      const registrationNumber = formatRegistrationNumber(year, seq);
+      const date = today();
+      const record = {
+        outcome: 'pass',
+        result: 'Allotted',
+        ...(notes?.trim() ? { notes: notes.trim() } : {}),
+        ...me(),
+      };
+      tx.set(counterRef, { registrationSeq: seq }, { merge: true });
+      tx.update(doc(db, 'applications', applicationId), {
+        'steps.auto-allotment': record,
+        auto,
+        registrationNumber,
+        stage: 'completed',
+        status: 'Completed',
+        updatedAt: nowStamp(),
+      });
+      tx.set(
+        doc(db, 'driverRecords', app.phone),
+        clean({
+          id: app.phone,
+          fullName: app.fullName,
+          dateOfBirth: app.dateOfBirth,
+          gender: app.gender || 'Female',
+          phone: app.phone,
+          email: app.email,
+          address: app.address,
+          photoUrl: avatarFor(app.fullName),
+          licenceNumber: app.dlNumber || '',
+          licenceExpiry: '',
+          autoRegistrationNumber: auto.autoNumber,
+          assignedHubId: app.hubId,
+          assignedHubName: app.hubName || 'Not assigned',
+          yearsOfExperience: 0,
+          status: 'Active',
+          verificationStatus: 'Verified',
+          joinedDate: date,
+          lastUpdated: date,
+          lastActiveAt: date,
+          rating: 0,
+          documents: emptyDocuments(),
+          registrationNumber,
+          applicationId,
+          insuranceNumber: auto.insuranceNumber,
+          fcNumber: auto.fcNumber,
+          autoLocation: auto.location,
+        })
+      );
+      tx.set(doc(db, 'approvedDrivers', app.phone), { autoNumber: auto.autoNumber, name: app.fullName });
+      return registrationNumber;
+    });
+    addLog('Auto allotted – driver registered', `${app.fullName} (${regNo}, auto ${auto.autoNumber})`, 'approval');
+    showToast({
+      type: 'success',
+      title: `Registered: ${regNo}`,
+      message: `${app.fullName} can now register in the driver app with ${app.phone}.`,
+    });
+    return regNo;
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -816,6 +1001,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         requestEmailChange,
         verifyEmailChange,
         rejectEmailChange,
+        applications,
+        createApplication,
+        recordStep,
+        allotAuto,
       }}
     >
       {children}

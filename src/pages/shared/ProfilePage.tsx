@@ -24,7 +24,7 @@ export const ProfilePage: React.FC = () => {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-800">
               <ShieldCheck className="h-3.5 w-3.5" />
-              {session?.role === 'super-admin' ? 'Super Admin' : 'Hub Admin'}
+              {session?.role === 'super-admin' ? 'Super Admin' : session?.role === 'registration-admin' ? 'Registration Admin' : 'Hub Admin'}
             </span>
             <h2 className="mt-2 text-xl font-bold text-slate-900 font-heading">
               {session?.name}

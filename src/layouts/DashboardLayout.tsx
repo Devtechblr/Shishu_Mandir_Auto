@@ -19,6 +19,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Mail,
+  FilePlus2,
+  ListChecks,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
@@ -28,7 +30,7 @@ interface DashboardLayoutProps {
 }
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
-  const { session, logout, approvalRequests } = useApp();
+  const { session, logout, approvalRequests, applications } = useApp();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -38,6 +40,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
   ).length;
 
   const isSuperAdmin = role === 'super-admin';
+  const isRegAdmin = role === 'registration-admin';
+  const openApplications = applications.filter((a) => a.status === 'In Progress').length;
+  const roleTitle = isSuperAdmin ? 'Super Admin' : isRegAdmin ? 'Registration Admin' : 'Hub Admin';
+  const basePath = isSuperAdmin ? '/super-admin' : isRegAdmin ? '/registration' : '/admin';
 
   const adminNav = [
     { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
@@ -63,6 +69,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
       icon: ClipboardCheck,
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
+    {
+      label: 'Driver Applications',
+      to: '/super-admin/applications',
+      icon: ListChecks,
+      badge: openApplications > 0 ? openApplications : undefined,
+    },
     { label: 'Hubs', to: '/super-admin/hubs', icon: MapPin },
     { label: 'Admin Management', to: '/super-admin/admins', icon: UserCog },
     { label: 'Reports & Analytics', to: '/super-admin/reports', icon: BarChart3 },
@@ -75,11 +87,24 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
     { label: 'Profile', to: '/super-admin/profile', icon: UserCircle },
   ];
 
-  const navItems = isSuperAdmin ? superAdminNav : adminNav;
+  const registrationNav = [
+    { label: 'Dashboard', to: '/registration/dashboard', icon: LayoutDashboard },
+    { label: 'New Application', to: '/registration/applications/new', icon: FilePlus2 },
+    {
+      label: 'Applications',
+      to: '/registration/applications',
+      icon: ListChecks,
+      badge: openApplications > 0 ? openApplications : undefined,
+    },
+    { label: 'Registered Drivers', to: '/registration/drivers', icon: Users },
+    { label: 'Profile', to: '/registration/profile', icon: UserCircle },
+  ];
+
+  const navItems = isSuperAdmin ? superAdminNav : isRegAdmin ? registrationNav : adminNav;
 
   const handleLogout = () => {
     logout();
-    navigate(isSuperAdmin ? '/super-admin/login' : '/admin/login');
+    navigate(`${basePath}/login`);
   };
 
   const sidebarTheme = isSuperAdmin
@@ -114,7 +139,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
                   Shishu Mandir
                 </h1>
                 <p className="text-[11px] font-medium text-white/65 truncate">
-                  {isSuperAdmin ? 'Super Admin Portal' : 'Admin Operations'}
+                  {isSuperAdmin ? 'Super Admin Portal' : isRegAdmin ? 'Registration Portal' : 'Admin Operations'}
                 </p>
               </div>
             )}
@@ -159,7 +184,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
               <span className="truncate">
                 {isSuperAdmin
                   ? 'Full Governance Access'
-                  : session?.assignedHub || 'Hub Admin'}
+                  : isRegAdmin ? 'Registration Admin' : session?.assignedHub || 'Hub Admin'}
               </span>
             </div>
           </div>
@@ -300,7 +325,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
 
             <button
               onClick={() =>
-                navigate(isSuperAdmin ? '/super-admin/profile' : '/admin/profile')
+                navigate(`${basePath}/profile`)
               }
               className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-slate-50 transition-colors cursor-pointer"
             >
@@ -314,7 +339,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
                   {session?.name}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 leading-none">
-                  {isSuperAdmin ? 'Super Admin' : 'Hub Admin'}
+                  {roleTitle}
                 </p>
               </div>
             </button>

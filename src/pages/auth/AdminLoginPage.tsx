@@ -3,8 +3,11 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, UserCog, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
-export const AdminLoginPage: React.FC = () => {
+export const AdminLoginPage: React.FC<{ role?: 'admin' | 'registration-admin' }> = ({ role = 'admin' }) => {
   const { login, showToast, session, resetPassword } = useApp();
+  const isReg = role === 'registration-admin';
+  const home = isReg ? '/registration/dashboard' : '/admin/dashboard';
+  const portalName = isReg ? 'Registration Portal' : 'Admin Operations Portal';
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -15,15 +18,15 @@ export const AdminLoginPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (session?.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
+  if (session?.role === role) return <Navigate to={home} replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
-      await login('admin', email, password);
-      navigate('/admin/dashboard');
+      await login(role, email, password);
+      navigate(home);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -55,7 +58,7 @@ export const AdminLoginPage: React.FC = () => {
         <div className="relative z-10 space-y-6 max-w-md">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-medium text-[#F5A614] border border-white/15">
             <UserCog className="h-3.5 w-3.5" />
-            Admin Operations Portal
+            {portalName}
           </span>
           <h2 className="text-3xl font-extrabold leading-tight font-heading">
             Empowering Safe &amp; Reliable Women-Led Mobility.
@@ -103,14 +106,16 @@ export const AdminLoginPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-base font-bold text-slate-900 font-heading">Shishu Mandir</p>
-                <p className="text-xs text-slate-500">Admin Operations Portal</p>
+                <p className="text-xs text-slate-500">{portalName}</p>
               </div>
             </div>
             <h1 className="mt-4 text-2xl sm:text-3xl font-extrabold text-slate-900 font-heading">
-              Admin Sign In
+              {isReg ? 'Registration Admin Sign In' : 'Admin Sign In'}
             </h1>
             <p className="mt-1.5 text-sm text-slate-600">
-              Sign in to manage hub drivers, registrations, and reports.
+              {isReg
+                ? 'Sign in to register new lady drivers, step by step.'
+                : 'Sign in to manage hub drivers, registrations, and reports.'}
             </p>
           </div>
 
@@ -120,7 +125,7 @@ export const AdminLoginPage: React.FC = () => {
           >
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                Admin Email
+                {isReg ? 'Registration Admin Email' : 'Admin Email'}
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -188,7 +193,7 @@ export const AdminLoginPage: React.FC = () => {
               disabled={busy}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#168D45] px-4 py-3 text-sm font-semibold text-white shadow-md hover:bg-[#0D642F] transition-all cursor-pointer disabled:opacity-60"
             >
-              <span>{busy ? 'Signing in...' : 'Login to Admin Dashboard'}</span>
+              <span>{busy ? 'Signing in...' : isReg ? 'Login to Registration Portal' : 'Login to Admin Dashboard'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
 

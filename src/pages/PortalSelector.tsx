@@ -1,11 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, UserCog, ArrowRight, Sparkles } from 'lucide-react';
+import { ShieldCheck, UserCog, ArrowRight, Sparkles, ClipboardList } from 'lucide-react';
 
 export const PortalSelector: React.FC = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/40 to-amber-50/40 flex flex-col justify-center px-4 py-12">
-      <div className="mx-auto max-w-4xl w-full">
+      <div className="mx-auto max-w-6xl w-full">
         <div className="text-center space-y-3 mb-10">
           <div className="mx-auto mb-4 inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200/80">
             <img
@@ -29,7 +29,26 @@ export const PortalSelector: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Registration Portal Card */}
+          <Link
+            to="/registration/login"
+            className="group relative rounded-2xl border border-slate-200 bg-white p-7 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[#F5A614] hover:shadow-xl"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F5A614] text-slate-950 shadow-md">
+              <ClipboardList className="h-6 w-6" />
+            </div>
+            <h2 className="mt-5 text-xl font-bold text-slate-900 font-heading">Registration Portal</h2>
+            <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+              Register new lady drivers step by step: application, house visit, LL test, training,
+              DL test and auto allotment.
+            </p>
+            <div className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#0D642F] group-hover:gap-3 transition-all">
+              <span>Go to Registration Login</span>
+              <ArrowRight className="h-4 w-4" />
+            </div>
+          </Link>
+
           {/* Admin Portal Card */}
           <Link
             to="/admin/login"

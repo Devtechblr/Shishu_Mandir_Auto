@@ -27,6 +27,11 @@ import { ProfilePage } from './pages/shared/ProfilePage';
 import { DistanceAnalyticsPage } from './pages/super-admin/DistanceAnalyticsPage';
 import { EarningsAnalyticsPage } from './pages/super-admin/EarningsAnalyticsPage';
 
+import { RegistrationDashboardPage } from './pages/registration/RegistrationDashboardPage';
+import { NewApplicationPage } from './pages/registration/NewApplicationPage';
+import { ApplicationsPage } from './pages/registration/ApplicationsPage';
+import { ApplicationDetailPage } from './pages/registration/ApplicationDetailPage';
+
 export function App() {
   return (
     <AppProvider>
@@ -36,6 +41,25 @@ export function App() {
           <Route path="/" element={<PortalSelector />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/super-admin/login" element={<SuperAdminLoginPage />} />
+          <Route path="/registration/login" element={<AdminLoginPage role="registration-admin" />} />
+
+          {/* Registration Admin: new driver applications, step by step */}
+          <Route
+            path="/registration"
+            element={
+              <ProtectedRoute allowedRole="registration-admin">
+                <DashboardLayout role="registration-admin" />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<Navigate to="/registration/dashboard" replace />} />
+            <Route path="dashboard" element={<RegistrationDashboardPage />} />
+            <Route path="applications" element={<ApplicationsPage basePath="/registration" canCreate />} />
+            <Route path="applications/new" element={<NewApplicationPage basePath="/registration" />} />
+            <Route path="applications/:id" element={<ApplicationDetailPage basePath="/registration" canAct />} />
+            <Route path="drivers" element={<DriverManagementPage role="registration-admin" />} />
+            <Route path="profile" element={<ProfilePage />} />
+          </Route>
 
           {/* Admin Portal Routes */}
           <Route
@@ -87,6 +111,9 @@ export function App() {
             <Route path="analytics/distance" element={<DistanceAnalyticsPage />} />
             <Route path="analytics/earnings" element={<EarningsAnalyticsPage />} />
             <Route path="approvals" element={<SuperAdminApprovalsPage />} />
+            <Route path="applications" element={<ApplicationsPage basePath="/super-admin" canCreate />} />
+            <Route path="applications/new" element={<NewApplicationPage basePath="/super-admin" />} />
+            <Route path="applications/:id" element={<ApplicationDetailPage basePath="/super-admin" canAct />} />
             <Route path="hubs" element={<HubManagementPage role="super-admin" />} />
             <Route path="admins" element={<AdminManagementPage />} />
             <Route path="reports" element={<ReportsPage />} />

@@ -26,7 +26,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (!session) {
     return (
       <Navigate
-        to={allowedRole === 'super-admin' ? '/super-admin/login' : '/admin/login'}
+        to={allowedRole === 'super-admin' ? '/super-admin/login' : allowedRole === 'registration-admin' ? '/registration/login' : '/admin/login'}
         replace
       />
     );
@@ -46,7 +46,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         to={
           session.role === 'super-admin'
             ? '/super-admin/dashboard'
-            : '/admin/dashboard'
+            : session.role === 'registration-admin'
+              ? '/registration/dashboard'
+              : '/admin/dashboard'
         }
         replace
       />

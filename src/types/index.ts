@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'super-admin';
+export type UserRole = 'admin' | 'super-admin' | 'registration-admin';
 
 export type DriverStatus = 'Active' | 'Absent';
 export type VerificationStatus = 'Verified' | 'Pending' | 'Rejected';
@@ -45,6 +45,12 @@ export interface Driver {
   rating: number;
   /** true when the driver has an account in the driver app */
   appRegistered?: boolean;
+  /** set when the driver came through the application steps */
+  registrationNumber?: string;
+  applicationId?: string;
+  insuranceNumber?: string;
+  fcNumber?: string;
+  autoLocation?: string;
   documents: {
     aadhaar: DriverDocument;
     licence: DriverDocument;
@@ -82,6 +88,7 @@ export interface Hub {
 }
 
 export interface AdminAccount {
+  role?: UserRole;
   id: string;
   name: string;
   email: string;
@@ -125,4 +132,58 @@ export interface EmailChangeRequest {
   changedBy: string;
   requestDate: string;
   status: EmailChangeStatus;
+}
+
+// ---------- New driver applications (Registration Admin) ----------
+export type ApplicationStepKey =
+  | 'application'
+  | 'house-visit'
+  | 'll-test'
+  | 'training'
+  | 'dl-test'
+  | 'auto-allotment';
+export type ApplicationStage = ApplicationStepKey | 'completed';
+export type ApplicationStatus = 'In Progress' | 'Rejected' | 'Completed';
+
+export interface ApplicationStepRecord {
+  outcome: 'pass' | 'fail';
+  result: string; // e.g. Approved, Rejected, Selected, Pass, Fail
+  reason?: string;
+  notes?: string;
+  by: string;
+  byId: string;
+  at: string;
+}
+
+export interface AutoAllotment {
+  autoNumber: string;
+  location: string;
+  insuranceNumber: string;
+  fcNumber: string;
+}
+
+export interface DriverApplication {
+  id: string;
+  fullName: string;
+  phone: string;
+  dateOfBirth: string;
+  gender: string;
+  address: string;
+  aadhaarNumber: string;
+  email: string;
+  guardianName: string;
+  education: string;
+  hubId: string;
+  hubName: string;
+  notes: string;
+  stage: ApplicationStage;
+  status: ApplicationStatus;
+  steps: Partial<Record<ApplicationStepKey, ApplicationStepRecord>>;
+  dlNumber?: string;
+  auto?: AutoAllotment;
+  registrationNumber?: string;
+  createdBy: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
 }

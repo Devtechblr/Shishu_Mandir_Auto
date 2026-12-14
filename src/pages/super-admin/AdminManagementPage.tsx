@@ -15,6 +15,8 @@ export const AdminManagementPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [assignedHub, setAssignedHub] = useState(hubs[0]?.name || '');
+  const [role, setRole] = useState<'admin' | 'registration-admin'>('admin');
+  const roleName = (r?: string) => (r === 'registration-admin' ? 'Registration Admin' : 'Admin');
 
   const openAdd = () => {
     setEditingAdmin(null);
@@ -22,6 +24,7 @@ export const AdminManagementPage: React.FC = () => {
     setEmail('');
     setPhone('');
     setAssignedHub(hubs[0]?.name || '');
+    setRole('admin');
     setShowModal(true);
   };
 
@@ -31,6 +34,7 @@ export const AdminManagementPage: React.FC = () => {
     setEmail(admin.email);
     setPhone(admin.phone);
     setAssignedHub(admin.assignedHub);
+    setRole(admin.role === 'registration-admin' ? 'registration-admin' : 'admin');
     setShowModal(true);
   };
 
@@ -39,7 +43,7 @@ export const AdminManagementPage: React.FC = () => {
     if (editingAdmin) {
       updateAdmin(editingAdmin.id, { name, email, phone, assignedHub });
     } else {
-      addAdmin({ name, email, phone, assignedHub, status: 'Active' });
+      addAdmin({ name, email, phone, assignedHub, status: 'Active', role });
     }
     setShowModal(false);
   };
@@ -79,7 +83,7 @@ export const AdminManagementPage: React.FC = () => {
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-900 truncate">{admin.name}</p>
-                    <p className="font-mono text-xs text-slate-500">{admin.id}</p>
+                    <p className="text-xs font-semibold text-[#0D642F]">{roleName(admin.role)}</p>
                   </div>
                 </div>
                 <StatusBadge status={admin.status} />
@@ -156,6 +160,7 @@ export const AdminManagementPage: React.FC = () => {
                         className="h-8 w-8 rounded-full object-cover"
                       />
                       <span className="font-semibold text-slate-900">{admin.name}</span>
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[#0D642F]">{roleName(admin.role)}</span>
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-slate-600">{admin.email}</td>
@@ -247,6 +252,18 @@ export const AdminManagementPage: React.FC = () => {
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
+                <select
+                  value={role}
+                  disabled={Boolean(editingAdmin)}
+                  onChange={(e) => setRole(e.target.value as 'admin' | 'registration-admin')}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm disabled:bg-slate-50"
+                >
+                  <option value="admin">Admin – manages hub drivers</option>
+                  <option value="registration-admin">Registration Admin – registers new drivers step by step</option>
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">

@@ -4,6 +4,7 @@ import { initializeApp, getApp, getApps, deleteApp, type FirebaseOptions } from 
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
+import { getFunctions } from 'firebase/functions';
 
 export const firebaseConfig: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -22,6 +23,8 @@ export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+// server functions (functions/ in the driver app repo), same region as Firestore
+export const functions = getFunctions(app, 'asia-south1');
 
 // A second, temporary Firebase app, used to create another person's login
 // without signing the Super Admin out.

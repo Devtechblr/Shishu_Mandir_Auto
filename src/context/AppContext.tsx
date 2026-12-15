@@ -44,7 +44,8 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db, isPhone, normalizePhone, withSecondaryApp } from '../lib/firebase';
+import { auth, db, functions, isPhone, normalizePhone, withSecondaryApp } from '../lib/firebase';
+import { httpsCallable } from 'firebase/functions';
 import { formatRegistrationNumber, nextStage, stepByKey } from '../lib/applicationSteps';
 import {
   ActivityLog,
@@ -104,6 +105,7 @@ interface AppContextType {
   addAdmin: (admin: Omit<AdminAccount, 'id' | 'joinedDate' | 'lastActive' | 'avatarUrl'>, password: string) => Promise<void>;
   updateAdmin: (id: string, updates: Partial<AdminAccount>) => void;
   toggleAdminStatus: (id: string) => void;
+  setAdminPassword: (id: string, password: string) => Promise<void>;
   addHub: (hub: Omit<Hub, 'id' | 'establishedDate'>) => void;
   organizationEmail: string;
   emailChangeHistory: EmailChangeRequest[];
@@ -782,6 +784,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .catch(fail('Could not update the admin'));
   };
 
+  // Super Admin gives an Admin a new password (server function setAdminPassword)
+  const setAdminPassword = async (id: string, password: string) => {
+    const a = admins.find((x) => x.id === id);
+    try {
+      await httpsCallable(functions, 'setAdminPassword')({ uid: id, password });
+    } catch (e) {
+      const code = String((e as any)?.code || '');
+      if (code.endsWith('not-found') && !(e as any)?.message?.includes('admin'))
+        throw new Error('The password service is not set up yet. Please try again later.');
+      if (code.endsWith('internal') || code.endsWith('unavailable'))
+        throw new Error('Could not reach the server. Check the internet connection and try again.');
+      throw new Error((e as Error).message || 'The password was not changed.');
+    }
+    addLog('Changed Admin password', a ? `${a.name} (${a.email})` : id, 'admin');
+    showToast({ type: 'success', title: 'Password changed', message: `${a?.name || 'The admin'} must now sign in with the new password.` });
+  };
+
   const toggleAdminStatus = (id: string) => {
     const a = admins.find((x) => x.id === id);
     if (!a) return;
@@ -1065,6 +1084,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addAdmin,
         updateAdmin,
         toggleAdminStatus,
+        setAdminPassword,
         addHub,
         organizationEmail,
         emailChangeHistory,

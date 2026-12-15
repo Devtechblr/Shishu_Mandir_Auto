@@ -62,7 +62,7 @@ const Modal: React.FC<{ title: string; onClose: () => void; children: React.Reac
 );
 
 export const AdminManagementPage: React.FC = () => {
-  const { admins, hubs, addAdmin, updateAdmin, toggleAdminStatus, resetPassword, showToast } = useApp();
+  const { admins, hubs, addAdmin, updateAdmin, toggleAdminStatus, resetPassword, setAdminPassword, showToast } = useApp();
 
   const [filter, setFilter] = useState<RoleFilter>('all');
   const [q, setQ] = useState('');
@@ -83,7 +83,9 @@ export const AdminManagementPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   // shown once after creating, so the Super Admin can pass the details on
-  const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{ name: string; email: string; password: string; changed?: boolean } | null>(null);
+  // Edit: also give the admin a new password
+  const [changePw, setChangePw] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const counts = useMemo(
@@ -152,6 +154,10 @@ export const AdminManagementPage: React.FC = () => {
     setPhone(admin.phone);
     setAssignedHub(admin.assignedHub);
     setRole(admin.role === 'registration-admin' ? 'registration-admin' : 'admin');
+    setChangePw(false);
+    setPassword('');
+    setConfirm('');
+    setShowPw(false);
     setFormError('');
     setShowModal(true);
   };
@@ -159,13 +165,30 @@ export const AdminManagementPage: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (editingAdmin) {
+    if (editingAdmin && !changePw) {
       updateAdmin(editingAdmin.id, { name, email, phone, assignedHub });
       setShowModal(false);
       return;
     }
     if (password.length < 8) return setFormError('Use a password of at least 8 characters.');
     if (password !== confirm) return setFormError('The two passwords do not match.');
+    if (editingAdmin) {
+      setBusy(true);
+      try {
+        await setAdminPassword(editingAdmin.id, password);
+        const changedDetails =
+          name !== editingAdmin.name || phone !== editingAdmin.phone || assignedHub !== editingAdmin.assignedHub;
+        if (changedDetails) updateAdmin(editingAdmin.id, { name, email, phone, assignedHub });
+        setShowModal(false);
+        setCopied(false);
+        setCreated({ name, email: editingAdmin.email, password, changed: true });
+      } catch (err) {
+        setFormError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     setBusy(true);
     try {
       await addAdmin({ name, email, phone, assignedHub, status: 'Active', role }, password);
@@ -467,11 +490,53 @@ export const AdminManagementPage: React.FC = () => {
               )}
             </div>
 
-            {!editingAdmin && (
+            {editingAdmin && (
+              <label
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3.5 transition ${
+                  changePw ? 'border-[#168D45] bg-emerald-50/50' : 'border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#0D642F]">
+                    <KeyRound className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-900">Change password</span>
+                    <span className="block text-[11px] text-slate-500">Set a new sign-in password for this admin</span>
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={changePw}
+                  onChange={(e) => {
+                    setChangePw(e.target.checked);
+                    setFormError('');
+                    if (!e.target.checked) {
+                      setPassword('');
+                      setConfirm('');
+                    }
+                  }}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#168D45]/40 ${
+                    changePw ? 'bg-[#0D642F]' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${changePw ? 'left-[22px]' : 'left-0.5'}`}
+                  />
+                </span>
+              </label>
+            )}
+
+            {(!editingAdmin || changePw) && (
               <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <KeyRound className="h-3.5 w-3.5 text-[#0D642F]" /> Sign-in password *
+                    <KeyRound className="h-3.5 w-3.5 text-[#0D642F]" /> {editingAdmin ? 'New password *' : 'Sign-in password *'}
                   </p>
                   <button type="button" onClick={generatePassword} className="text-xs font-semibold text-[#0D642F] hover:underline cursor-pointer">
                     Generate one
@@ -487,7 +552,7 @@ export const AdminManagementPage: React.FC = () => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="At least 8 characters"
-                      aria-label="Password"
+                      aria-label={editingAdmin ? 'New password' : 'Password'}
                       className={`${inputClass} pr-10`}
                     />
                     <button
@@ -505,13 +570,23 @@ export const AdminManagementPage: React.FC = () => {
                     autoComplete="new-password"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
-                    placeholder="Type it again"
+                    placeholder="Confirm: type it again"
                     aria-label="Confirm password"
                     className={inputClass}
                   />
                 </div>
+                {confirm && password !== confirm && (
+                  <p className="text-[11px] font-medium text-red-600">The two passwords do not match yet.</p>
+                )}
+                {confirm && password === confirm && password.length >= 8 && (
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                    <Check className="h-3.5 w-3.5" /> Passwords match
+                  </p>
+                )}
                 <p className="text-[11px] leading-relaxed text-slate-500">
-                  Give this password to the admin. They can change it later with “Forgot password?” or from their Profile.
+                  {editingAdmin
+                    ? 'The old password stops working at once and the admin is signed out. Give them the new one.'
+                    : 'Give this password to the admin. They can change it later with “Forgot password?” or from their Profile.'}
                 </p>
               </div>
             )}
@@ -535,7 +610,7 @@ export const AdminManagementPage: React.FC = () => {
                 disabled={busy}
                 className="h-10 rounded-lg bg-[#0D642F] px-5 text-sm font-semibold text-white hover:bg-[#0B5528] disabled:opacity-60 cursor-pointer"
               >
-                {busy ? 'Creating…' : editingAdmin ? 'Save changes' : 'Create account'}
+                {busy ? (editingAdmin ? 'Saving…' : 'Creating…') : editingAdmin ? (changePw ? 'Save and change password' : 'Save changes') : 'Create account'}
               </button>
             </div>
           </form>
@@ -582,9 +657,9 @@ export const AdminManagementPage: React.FC = () => {
 
       {/* Details to give the new admin */}
       {created && (
-        <Modal title="Account created" onClose={() => setCreated(null)}>
+        <Modal title={created.changed ? 'Password changed' : 'Account created'} onClose={() => setCreated(null)}>
           <div className="space-y-4 p-5">
-            <p className="text-sm text-slate-600">Give these sign-in details to {created.name}.</p>
+            <p className="text-sm text-slate-600">Give {created.changed ? 'the new' : 'these'} sign-in details to {created.name}.</p>
             <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
               <p className="flex justify-between gap-3">
                 <span className="text-slate-500">Sign-in page</span>

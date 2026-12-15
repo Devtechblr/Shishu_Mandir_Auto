@@ -7,13 +7,6 @@ import {
   Pencil,
   ChevronLeft,
   ChevronRight,
-  X,
-  Phone,
-  Mail,
-  MapPin,
-  FileText,
-  Car,
-  Award,
   ArrowLeft,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -22,6 +15,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { Breadcrumb } from '../../components/Breadcrumb';
 import { exportDriversToExcel } from '../../utils/excelExport';
 import { DocumentPreviewModal } from '../../components/DocumentPreviewModal';
+import { DriverDetailsModal } from '../../components/DriverDetailsModal';
 
 interface DriverManagementPageProps {
   role: UserRole;
@@ -77,7 +71,7 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
   );
 
   const isAdmin = role === 'admin';
-  const basePath = isAdmin ? '/admin' : '/super-admin';
+  const basePath = isAdmin ? '/admin' : role === 'registration-admin' ? '/registration' : '/super-admin';
 
   return (
     <div className="space-y-6">
@@ -409,142 +403,23 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
         </div>
       </div>
 
-      {/* View Driver Details Modal */}
+      {/* View: everything about the driver */}
       {selectedDriver && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <img
-                  src={selectedDriver.photoUrl}
-                  alt={selectedDriver.fullName}
-                  className="h-12 w-12 rounded-full object-cover ring-2 ring-purple-100"
-                />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold text-slate-900 font-heading">
-                      {selectedDriver.fullName}
-                    </h3>
-                    <StatusBadge status={selectedDriver.status} />
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    {selectedDriver.id} • Joined {selectedDriver.joinedDate}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedDriver(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto space-y-6">
-              {/* Contact & Hub */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="rounded-xl bg-slate-50 p-4 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Personal &amp; Contact
-                  </p>
-                  <p className="flex items-center gap-2 text-slate-700">
-                    <Phone className="h-4 w-4 text-slate-400" />
-                    {selectedDriver.phone}
-                  </p>
-                  <p className="flex items-center gap-2 text-slate-700">
-                    <Mail className="h-4 w-4 text-slate-400" />
-                    {selectedDriver.email}
-                  </p>
-                  <p className="flex items-start gap-2 text-slate-700">
-                    <MapPin className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
-                    <span>{selectedDriver.address}</span>
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 p-4 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Driving &amp; Hub Details
-                  </p>
-                  <p className="flex items-center gap-2 text-slate-700">
-                    <Car className="h-4 w-4 text-slate-400" />
-                    Auto: <span className="font-semibold">{selectedDriver.autoRegistrationNumber}</span>
-                  </p>
-                  <p className="text-slate-700">
-                    Licence: <span className="font-mono text-xs">{selectedDriver.licenceNumber}</span>
-                  </p>
-                  <p className="text-slate-700">
-                    Hub: <span className="font-semibold">{selectedDriver.assignedHubName}</span>
-                  </p>
-                  <p className="flex items-center gap-2 text-slate-700">
-                    <Award className="h-4 w-4 text-emerald-600" />
-                    {selectedDriver.yearsOfExperience} yrs exp • {selectedDriver.totalRides} rides •{' '}
-                    {selectedDriver.rating} ★
-                  </p>
-                </div>
-              </div>
-
-              {/* Documents */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                  Uploaded Documents
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {Object.values(selectedDriver.documents).map((doc) => (
-                    <div
-                      key={doc.name}
-                      className="flex items-center justify-between rounded-xl border border-slate-200 p-3"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <FileText className="h-4 w-4 text-purple-600 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-900 truncate">
-                            {doc.name}
-                          </p>
-                          <p className="text-[11px] text-slate-500 truncate">{doc.fileName}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <StatusBadge status={doc.verificationStatus} />
-                        <button
-                          onClick={() =>
-                            setPreviewDoc({ doc, driverName: selectedDriver.fullName })
-                          }
-                          className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
-                        >
-                          Preview
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-6 py-3.5">
-              {isAdmin ? (
-                <button
-                  onClick={() => {
-                    const id = selectedDriver.id;
-                    setSelectedDriver(null);
-                    navigate(`/admin/drivers/edit/${id}`);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-950 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-900 cursor-pointer"
-                >
-                  <Pencil className="h-4 w-4" />
-                  <span>Edit Driver Details</span>
-                </button>
-              ) : (
-                <div />
-              )}
-              <button
-                onClick={() => setSelectedDriver(null)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <DriverDetailsModal
+          driver={selectedDriver}
+          onClose={() => setSelectedDriver(null)}
+          applicationsBase={role === 'registration-admin' ? '/registration' : role === 'super-admin' ? '/super-admin' : undefined}
+          onEdit={
+            isAdmin
+              ? () => {
+                  const id = selectedDriver.id;
+                  setSelectedDriver(null);
+                  navigate(`/admin/drivers/edit/${id}`);
+                }
+              : undefined
+          }
+          onPreviewDoc={(doc) => setPreviewDoc({ doc, driverName: selectedDriver.fullName })}
+        />
       )}
 
       <DocumentPreviewModal

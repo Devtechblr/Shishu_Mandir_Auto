@@ -1,0 +1,15 @@
+# Netlify: build the admin panel from source.
+# The Firebase settings (VITE_FIREBASE_*) are NOT in git: add them in Netlify under
+# Site configuration -> Environment variables (same values as .env.local).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# every address opens the app (it has its own pages)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

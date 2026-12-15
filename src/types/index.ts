@@ -117,6 +117,9 @@ export interface AuthSession {
   email: string;
   assignedHub?: string;
   avatarUrl: string;
+  phone?: string;
+  joinedDate?: string;
+  lastActive?: string;
 }
 
 export type EmailChangeStatus = 'Pending Verification' | 'Verified' | 'Rejected';

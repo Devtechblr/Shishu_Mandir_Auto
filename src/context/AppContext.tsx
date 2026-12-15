@@ -17,6 +17,9 @@
 // =====================================================================
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -83,6 +86,10 @@ interface AppContextType {
   ownerExists: () => Promise<boolean>;
   setupOwner: (name: string, email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  /** the signed-in admin changes their own name / phone */
+  updateMyProfile: (p: { name: string; phone: string }) => Promise<void>;
+  /** the signed-in admin changes their own password (needs the current one) */
+  changeMyPassword: (current: string, next: string) => Promise<void>;
   submitEditDriverRequest: (
     driverId: string,
     previousData: Partial<Driver>,
@@ -289,6 +296,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       email: a.email || fallbackEmail,
       assignedHub: a.assignedHub || undefined,
       avatarUrl: a.avatarUrl || avatarFor(a.name, a.role === 'super-admin' ? '4c1d95' : '1e3a8a'),
+      phone: a.phone || '',
+      joinedDate: a.joinedDate || '',
+      // the previous sign-in, before this one is recorded
+      lastActive: a.lastActive || '',
     });
     updateDoc(doc(db, 'admins', uid), { lastActive: nowStamp() }).catch(() => {});
   };
@@ -504,6 +515,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   // First-time setup: the very first Super Admin account
+  const updateMyProfile: AppContextType['updateMyProfile'] = async ({ name, phone }) => {
+    if (!session) throw new Error('Please sign in again.');
+    const n = name.trim();
+    const p = phone.replace(/[^\d+ ]/g, '').trim();
+    if (n.length < 2) throw new Error('Enter your full name.');
+    if (p && p.replace(/\D/g, '').length < 10) throw new Error('Enter a valid phone number.');
+    try {
+      await updateDoc(doc(db, 'admins', session.userId), { name: n, phone: p });
+    } catch (e) {
+      throw new Error(friendly(e));
+    }
+    setSession({ ...session, name: n, phone: p });
+    showToast({ type: 'success', title: 'Profile updated', message: 'Your details have been saved.' });
+  };
+
+  const changeMyPassword: AppContextType['changeMyPassword'] = async (current, next) => {
+    const user = auth.currentUser;
+    if (!user?.email) throw new Error('Please sign in again.');
+    if (next.length < 8) throw new Error('Use a new password of at least 8 characters.');
+    if (next === current) throw new Error('The new password must be different from the current one.');
+    try {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+    } catch (e) {
+      const code = (e as { code?: string })?.code || '';
+      throw new Error(
+        code === 'auth/invalid-credential' || code === 'auth/wrong-password' ? 'Your current password is not correct.' : friendly(e)
+      );
+    }
+    try {
+      await updatePassword(user, next);
+    } catch (e) {
+      throw new Error(friendly(e));
+    }
+    addLog('Changed own password', session?.name || '', 'admin');
+    showToast({ type: 'success', title: 'Password changed', message: 'Use the new password next time you sign in.' });
+  };
+
   const ownerExists = async () => (await getDoc(doc(db, 'settings', 'owner'))).exists();
 
   const setupOwner = async (name: string, email: string, password: string) => {
@@ -1007,6 +1055,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ownerExists,
         setupOwner,
         resetPassword,
+        updateMyProfile,
+        changeMyPassword,
         submitEditDriverRequest,
         submitDraftRequest,
         approveRequest,

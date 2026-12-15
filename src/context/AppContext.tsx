@@ -791,10 +791,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await httpsCallable(functions, 'setAdminPassword')({ uid: id, password });
     } catch (e) {
       const code = String((e as any)?.code || '');
-      if (code.endsWith('not-found') && !(e as any)?.message?.includes('admin'))
-        throw new Error('The password service is not set up yet. Please try again later.');
-      if (code.endsWith('internal') || code.endsWith('unavailable'))
-        throw new Error('Could not reach the server. Check the internet connection and try again.');
+      if (!navigator.onLine) throw new Error('You are offline. Check the internet connection and try again.');
+      // the function is missing or not built yet: the browser gets no answer (internal / not-found)
+      if (code.endsWith('internal') || code.endsWith('unavailable') || (code.endsWith('not-found') && !(e as any)?.message?.includes('admin')))
+        throw new Error('Changing passwords here is not ready yet on the server. For now, use “Send password reset link” in View.');
       throw new Error((e as Error).message || 'The password was not changed.');
     }
     addLog('Changed Admin password', a ? `${a.name} (${a.email})` : id, 'admin');

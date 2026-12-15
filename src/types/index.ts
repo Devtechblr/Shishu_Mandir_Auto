@@ -158,6 +158,60 @@ export interface ApplicationStepRecord {
   at: string;
 }
 
+/** The paper application form, section by section (all optional) */
+export interface FamilyMember {
+  name: string;
+  gender: string;
+  relation: string;
+  work: string;
+  salary: string;
+  school: string;
+  schoolFees: string;
+}
+export interface FormAddress {
+  houseNo: string;
+  street: string;
+  area: string;
+  city: string;
+  landmark: string;
+  district: string;
+  state: string;
+  postalCode: string;
+}
+export interface ApplicationForm {
+  candidateId: string;
+  applicationDate: string;
+  houseVisitDate: string;
+  fatherName: string;
+  husbandName: string;
+  husbandStatus: string;
+  motherTongue: string;
+  native: string;
+  religion: string;
+  panNumber: string;
+  casteCategory: string;
+  childName: string;
+  childCourse: string;
+  address: FormAddress;
+  permanentSame: boolean;
+  permanentAddress: FormAddress;
+  contactNo2: string;
+  employment: string;
+  jobRole: string;
+  monthlySalary: string;
+  yearsOfExperience: string;
+  roofType: string;
+  houseOwnership: string;
+  rentAmount: string;
+  family: FamilyMember[];
+  bankName: string;
+  bankBranch: string;
+  accountNumber: string;
+  ifsc: string;
+  cibilScore: string;
+  recommendations: string;
+}
+
 export interface AutoAllotment {
   autoNumber: string;
   location: string;
@@ -179,6 +233,8 @@ export interface DriverApplication {
   hubId: string;
   hubName: string;
   notes: string;
+  /** everything else from the paper form (applications made before it have none) */
+  form?: ApplicationForm;
   stage: ApplicationStage;
   status: ApplicationStatus;
   steps: Partial<Record<ApplicationStepKey, ApplicationStepRecord>>;

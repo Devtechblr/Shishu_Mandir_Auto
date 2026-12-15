@@ -6,6 +6,7 @@ import { useApp } from '../../context/AppContext';
 import { stepByKey } from '../../lib/applicationSteps';
 import type { DriverApplication } from '../../types';
 import { StatusPill, StepTimeline, inputClass, labelClass } from './applicationUi';
+import { ApplicationFormView } from '../../components/ApplicationFormView';
 
 export const ApplicationDetailPage: React.FC<{ basePath: string; canAct: boolean }> = ({ basePath, canAct }) => {
   const { id } = useParams();
@@ -24,13 +25,6 @@ export const ApplicationDetailPage: React.FC<{ basePath: string; canAct: boolean
   }
 
   const driver = drivers.find((d) => d.id === app.phone);
-
-  const detail = (label: string, value?: string) => (
-    <div>
-      <p className="text-[11px] font-semibold uppercase text-slate-500">{label}</p>
-      <p className="text-sm text-slate-900 break-words">{value || '—'}</p>
-    </div>
-  );
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -67,29 +61,17 @@ export const ApplicationDetailPage: React.FC<{ basePath: string; canAct: boolean
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <div className="lg:col-span-3 space-y-6">
-          {canAct && app.status === 'In Progress' && <StepAction app={app} />}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-bold text-slate-900">Steps</h2>
-            <StepTimeline app={app} />
-          </div>
+      <div className={`grid grid-cols-1 gap-6 ${canAct && app.status === 'In Progress' ? 'lg:grid-cols-2' : ''}`}>
+        {canAct && app.status === 'In Progress' && <StepAction app={app} />}
+        <div className="h-fit rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <h2 className="mb-3 text-sm font-bold text-slate-900">Steps</h2>
+          <StepTimeline app={app} />
         </div>
+      </div>
 
-        <div className="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4 h-fit">
-          <h2 className="text-sm font-bold text-slate-900">Application details</h2>
-          <div className="grid grid-cols-2 gap-4">
-            {detail('Mobile', app.phone)}
-            {detail('Date of birth', app.dateOfBirth)}
-            {detail('Gender', app.gender)}
-            {detail('Aadhaar', app.aadhaarNumber ? `XXXX XXXX ${app.aadhaarNumber.slice(-4)}` : '')}
-            {detail('Guardian', app.guardianName)}
-            {detail('Education', app.education)}
-            {detail('E-mail', app.email)}
-          </div>
-          {detail('Address', app.address)}
-          {app.notes && detail('Notes', app.notes)}
-        </div>
+      <div className="space-y-3">
+        <h2 className="text-base font-bold text-slate-900 font-heading">Application form</h2>
+        <ApplicationFormView app={app} withBasics twoColumns />
       </div>
     </div>
   );

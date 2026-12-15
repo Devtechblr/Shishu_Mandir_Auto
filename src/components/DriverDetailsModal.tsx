@@ -19,13 +19,13 @@ import {
   Route,
   IndianRupee,
   CalendarCheck,
-  StickyNote,
   BarChart3,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Driver, DriverDocument } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { StepTimeline } from '../pages/registration/applicationUi';
+import { ApplicationFormView } from './ApplicationFormView';
 
 const initials = (name: string) =>
   name
@@ -206,7 +206,7 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
                 }
               />
               <Field label="Gender" value={driver.gender || app?.gender} />
-              <Field label="Father / husband / guardian" value={app?.guardianName} />
+              {!app?.form && <Field label="Father / husband / guardian" value={app?.guardianName} />}
               <Field label="Education" value={app?.education} />
               <Field
                 label="Aadhaar number"
@@ -249,9 +249,11 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
                   )
                 }
               />
-              <Field label="Address" wide value={driver.address || app?.address} />
+              {!app?.form && <Field label="Address" wide value={driver.address || app?.address} />}
             </dl>
           </Section>
+
+          {app && <ApplicationFormView app={app} />}
 
           <Section title="Licence & auto" icon={Car}>
             <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -295,11 +297,6 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
             </p>
           )}
 
-          {app?.notes && (
-            <Section title="Application notes" icon={StickyNote}>
-              <p className="whitespace-pre-wrap text-sm text-slate-700">{app.notes}</p>
-            </Section>
-          )}
 
           <Section title="Work so far" icon={Route} note="From her daily entries">
             <div className="grid grid-cols-3 gap-3">

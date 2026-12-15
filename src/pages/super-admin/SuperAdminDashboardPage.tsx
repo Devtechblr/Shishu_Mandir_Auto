@@ -200,14 +200,14 @@ export const SuperAdminDashboardPage: React.FC = () => {
           value={`${num(stats.totalKm)} km`}
           sub={`${num(stats.monthKm)} km this month`}
           icon={Route}
-          to="/super-admin/analytics/distance"
+          to="/super-admin/reports"
         />
         <Kpi
           label="Total earnings"
           value={inr(stats.totalEarnings)}
           sub={`${inr(stats.monthEarnings)} this month`}
           icon={IndianRupee}
-          to="/super-admin/analytics/earnings"
+          to="/super-admin/reports"
         />
       </div>
 

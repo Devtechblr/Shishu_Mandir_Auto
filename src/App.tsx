@@ -18,8 +18,6 @@ import { FilteredDriversPage } from './pages/shared/FilteredDriversPage';
 import { DriverReportPage } from './pages/shared/DriverReportPage';
 import { ReportsPage } from './pages/shared/ReportsPage';
 import { ProfilePage } from './pages/shared/ProfilePage';
-import { DistanceAnalyticsPage } from './pages/super-admin/DistanceAnalyticsPage';
-import { EarningsAnalyticsPage } from './pages/super-admin/EarningsAnalyticsPage';
 
 import { RegistrationDashboardPage } from './pages/registration/RegistrationDashboardPage';
 import { NewApplicationPage } from './pages/registration/NewApplicationPage';
@@ -105,8 +103,8 @@ export function App() {
               element={<FilteredDriversPage role="super-admin" mode="active" />}
             />
             <Route path="drivers/:id/report" element={<DriverReportPage basePath="/super-admin" />} />
-            <Route path="analytics/distance" element={<DistanceAnalyticsPage />} />
-            <Route path="analytics/earnings" element={<EarningsAnalyticsPage />} />
+            {/* km and earnings are in Reports now */}
+            <Route path="analytics/*" element={<Navigate to="/super-admin/reports" replace />} />
             <Route path="status" element={<StatusOverviewPage />} />
             <Route path="notifications" element={<DriverNotificationsPage />} />
             <Route path="applications" element={<ApplicationsPage basePath="/super-admin" canCreate />} />

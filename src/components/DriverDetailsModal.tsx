@@ -6,7 +6,6 @@ import {
   X,
   Phone,
   Mail,
-  MapPin,
   Car,
   IdCard,
   UserRound,
@@ -168,7 +167,7 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
               { icon: Phone, label: 'Mobile', value: driver.phone, href: `tel:${driver.phone}` },
               { icon: Car, label: 'Auto', value: driver.autoRegistrationNumber || app?.auto?.autoNumber },
               { icon: IdCard, label: 'DL number', value: driver.licenceNumber || app?.dlNumber },
-              { icon: MapPin, label: 'Hub / area', value: driver.assignedHubName || app?.hubName },
+              { icon: ClipboardCheck, label: 'Reg. number', value: driver.registrationNumber || app?.registrationNumber },
             ].map(({ icon: Icon, label, value, href }) => (
               <div key={label} className="min-w-0 rounded-lg bg-white/10 px-3 py-2">
                 <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-white/60">
@@ -262,7 +261,6 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
               <Field label="Auto location" value={driver.autoLocation || app?.auto?.location} />
               <Field label="Insurance number" mono value={driver.insuranceNumber || app?.auto?.insuranceNumber} />
               <Field label="FC number" mono value={driver.fcNumber || app?.auto?.fcNumber} />
-              <Field label="Hub / area" value={driver.assignedHubName || app?.hubName} />
             </dl>
           </Section>
 

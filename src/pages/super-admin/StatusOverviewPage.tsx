@@ -199,7 +199,6 @@ export const StatusOverviewPage: React.FC = () => {
               <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-2.5">Applicant</th>
-                  <th className="px-3 py-2.5">Hub</th>
                   <th className="px-3 py-2.5">Status</th>
                   <th className="px-3 py-2.5">Details</th>
                   <th className="px-5 py-2.5 text-right">Updated</th>
@@ -217,7 +216,6 @@ export const StatusOverviewPage: React.FC = () => {
                       </Link>
                       <p className="text-xs text-slate-500">{x.phone}</p>
                     </td>
-                    <td className="px-3 py-3 text-slate-700">{x.hubName || '—'}</td>
                     <td className="px-3 py-3">
                       <StatusPill app={x} />
                     </td>

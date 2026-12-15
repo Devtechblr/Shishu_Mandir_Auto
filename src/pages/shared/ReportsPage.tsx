@@ -114,7 +114,7 @@ export const ReportsPage: React.FC = () => {
           id: d.id,
           name: d.fullName,
           phone: d.phone,
-          hub: d.assignedHubName || '—',
+          auto: d.autoRegistrationNumber || '—',
           days: mine.length,
           km: mine.reduce((s, e) => s + e.km, 0),
           earnings: mine.reduce((s, e) => s + e.earnings, 0),
@@ -156,7 +156,7 @@ export const ReportsPage: React.FC = () => {
   const visibleRows = report.rows.filter((r) => {
     if (onlyWorked && r.days === 0) return false;
     const t = q.trim().toLowerCase();
-    return !t || r.name.toLowerCase().includes(t) || r.phone.includes(t) || r.hub.toLowerCase().includes(t);
+    return !t || r.name.toLowerCase().includes(t) || r.phone.includes(t) || r.auto.toLowerCase().includes(t);
   });
 
   const download = () => {
@@ -180,7 +180,7 @@ export const ReportsPage: React.FC = () => {
         report.rows.map((r) => ({
           Driver: r.name,
           Phone: r.phone,
-          Hub: r.hub,
+          Auto: r.auto,
           [period === 'daily' ? 'Entry' : 'Days worked']: period === 'daily' ? (r.days ? 'Yes' : 'No') : r.days,
           Kilometres: Math.round(r.km * 10) / 10,
           'Earnings (₹)': Math.round(r.earnings),
@@ -349,7 +349,7 @@ export const ReportsPage: React.FC = () => {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search name, phone or hub"
+                placeholder="Search name, phone or auto"
                 className="h-9 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm focus:border-[#168D45] focus:outline-none focus:ring-2 focus:ring-[#168D45]/15"
               />
             </label>
@@ -369,7 +369,7 @@ export const ReportsPage: React.FC = () => {
                     <p className="text-sm font-bold tabular-nums text-slate-900">{inr(r.earnings)}</p>
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {r.hub} · {num(r.km)} km · {period === 'daily' ? (r.days ? 'Entry saved' : 'No entry') : `${r.days} day${r.days === 1 ? '' : 's'}`}
+                    {r.auto} · {num(r.km)} km · {period === 'daily' ? (r.days ? 'Entry saved' : 'No entry') : `${r.days} day${r.days === 1 ? '' : 's'}`}
                   </p>
                 </li>
               ))}
@@ -386,7 +386,7 @@ export const ReportsPage: React.FC = () => {
                 <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-5 py-2.5">Driver</th>
-                    <th className="px-3 py-2.5">Hub</th>
+                    <th className="px-3 py-2.5">Auto</th>
                     <th className="px-3 py-2.5 text-right">{period === 'daily' ? 'Entry' : 'Days worked'}</th>
                     <th className="px-3 py-2.5 text-right">Kilometres</th>
                     <th className="px-5 py-2.5 text-right">Earnings</th>
@@ -399,7 +399,7 @@ export const ReportsPage: React.FC = () => {
                         <p className={`font-semibold ${r.days ? 'text-slate-900' : ''}`}>{r.name}</p>
                         <p className="text-xs text-slate-500">{r.phone}</p>
                       </td>
-                      <td className="px-3 py-3">{r.hub}</td>
+                      <td className="px-3 py-3">{r.auto}</td>
                       <td className="px-3 py-3 text-right tabular-nums">
                         {period === 'daily' ? (
                           r.days ? (

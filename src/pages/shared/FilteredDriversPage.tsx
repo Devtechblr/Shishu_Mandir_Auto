@@ -8,7 +8,6 @@ import {
   Users,
   UserCheck,
   UserX,
-  MapPin,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -32,11 +31,10 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
   role,
   mode,
 }) => {
-  const { drivers, hubs, toggleDriverStatus } = useApp();
+  const { drivers, toggleDriverStatus } = useApp();
   const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
-  const [hubFilter, setHubFilter] = useState('ALL');
   const [verificationFilter, setVerificationFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'name' | 'rides' | 'recent'>('name');
   const [page, setPage] = useState(1);
@@ -65,10 +63,9 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
         d.fullName.toLowerCase().includes(q) ||
         d.id.toLowerCase().includes(q) ||
         d.phone.toLowerCase().includes(q);
-      const matchesHub = hubFilter === 'ALL' || d.assignedHubId === hubFilter;
       const matchesVer =
         verificationFilter === 'ALL' || d.verificationStatus === verificationFilter;
-      return matchesSearch && matchesHub && matchesVer;
+      return matchesSearch && matchesVer;
     });
 
     return [...list].sort((a, b) => {
@@ -76,7 +73,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
       if (sortBy === 'recent') return b.lastActiveAt.localeCompare(a.lastActiveAt);
       return a.fullName.localeCompare(b.fullName);
     });
-  }, [modeDrivers, search, hubFilter, verificationFilter, sortBy]);
+  }, [modeDrivers, search, verificationFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredDrivers.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -88,7 +85,6 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
   const verifiedCount = modeDrivers.filter(
     (d) => d.verificationStatus === 'Verified'
   ).length;
-  const hubsRepresented = new Set(modeDrivers.map((d) => d.assignedHubId)).size;
 
   return (
     <div className="space-y-6">
@@ -138,7 +134,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <StatCard
           title={isActiveMode ? 'Active Drivers' : 'Absent Drivers'}
           value={modeDrivers.length}
@@ -161,19 +157,11 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
           icon={UserCheck}
           accent="sky"
         />
-        <StatCard
-          title="Hubs Covered"
-          value={hubsRepresented}
-          subtitle="Operational hubs"
-          icon={MapPin}
-          accent="purple"
-          to={`${basePath}/hubs`}
-        />
       </div>
 
       {/* Search, Filter & Sort */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
@@ -188,21 +176,6 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
             />
           </div>
 
-          <select
-            value={hubFilter}
-            onChange={(e) => {
-              setHubFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-700 focus:border-[#168D45] focus:bg-white focus:outline-none"
-          >
-            <option value="ALL">All Hubs</option>
-            {hubs.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
 
           <select
             value={verificationFilter}
@@ -260,8 +233,8 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
 
                 <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 space-y-1.5">
                   <p className="truncate">
-                    <span className="text-slate-500">Hub:</span>{' '}
-                    <strong className="text-slate-800">{driver.assignedHubName}</strong>
+                    <span className="text-slate-500">Auto:</span>{' '}
+                    <strong className="text-slate-800">{driver.autoRegistrationNumber || '—'}</strong>
                   </p>
                   <p>
                     <span className="text-slate-500">Phone:</span> {driver.phone}
@@ -281,7 +254,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
                       </p>
                       <p>
                         <span className="text-slate-500">Reason:</span>{' '}
-                        {driver.absenceReason || 'Marked absent by hub coordinator'}
+                        {driver.absenceReason || 'Marked absent by the admin'}
                       </p>
                       <p className="text-slate-500">Last Active: {driver.lastActiveAt}</p>
                     </>
@@ -314,7 +287,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="px-4 py-3.5">Driver</th>
-                <th className="px-4 py-3.5">Assigned Hub</th>
+                <th className="px-4 py-3.5">Auto Number</th>
                 <th className="px-4 py-3.5">Contact Info</th>
                 <th className="px-4 py-3.5">Status</th>
                 {isActiveMode ? (
@@ -355,7 +328,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-700">{driver.assignedHubName}</td>
+                    <td className="px-4 py-3.5 text-slate-700">{driver.autoRegistrationNumber || '—'}</td>
                     <td className="px-4 py-3.5 text-xs text-slate-600">
                       <p className="font-medium text-slate-800">{driver.phone}</p>
                       <p className="text-slate-500">{driver.email}</p>
@@ -373,7 +346,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
                           {driver.absenceDate || driver.lastUpdated}
                         </td>
                         <td className="px-4 py-3.5 text-xs text-slate-600 max-w-xs">
-                          {driver.absenceReason || 'Marked absent by hub coordinator'}
+                          {driver.absenceReason || 'Marked absent by the admin'}
                         </td>
                         <td className="px-4 py-3.5 text-xs text-slate-600">
                           {driver.lastActiveAt}
@@ -466,7 +439,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
                     {selectedDriver.fullName}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    {selectedDriver.id} • {selectedDriver.assignedHubName}
+                    {selectedDriver.id} • {selectedDriver.autoRegistrationNumber || 'No auto'}
                   </p>
                 </div>
               </div>
@@ -492,7 +465,7 @@ export const FilteredDriversPage: React.FC<FilteredDriversPageProps> = ({
               {!isActiveMode && (
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-900">
                   <strong>Absence Reason:</strong>{' '}
-                  {selectedDriver.absenceReason || 'Marked absent by hub coordinator'}
+                  {selectedDriver.absenceReason || 'Marked absent by the admin'}
                 </div>
               )}
               <div className="pt-2 flex flex-wrap gap-2">

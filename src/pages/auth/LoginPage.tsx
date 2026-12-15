@@ -98,7 +98,7 @@ export const LoginPage: React.FC = () => {
   const roles = [
     { icon: ShieldCheck, t: 'Super Admin', d: 'Overall supervision, drivers, status, notifications and reports' },
     { icon: ClipboardList, t: 'Registration Admin', d: 'Registration of new drivers, steps 1 to 6' },
-    { icon: Users, t: 'Admin', d: 'Day-to-day management of hub drivers' },
+    { icon: Users, t: 'Admin', d: 'Daily monitoring of drivers: km, earnings and reports' },
   ];
 
   return (

@@ -12,7 +12,6 @@ import {
   Check,
   Mail,
   Phone,
-  MapPin,
   Search,
   Users,
   UserCheck,
@@ -61,7 +60,7 @@ const Modal: React.FC<{ title: string; onClose: () => void; children: React.Reac
 );
 
 export const AdminManagementPage: React.FC = () => {
-  const { admins, hubs, addAdmin, updateAdmin, deleteAdmin, resetPassword, setAdminPassword, showToast } = useApp();
+  const { admins, addAdmin, updateAdmin, deleteAdmin, resetPassword, setAdminPassword, showToast } = useApp();
 
   const [filter, setFilter] = useState<RoleFilter>('all');
   const [q, setQ] = useState('');
@@ -114,8 +113,7 @@ export const AdminManagementPage: React.FC = () => {
           !t ||
           a.name.toLowerCase().includes(t) ||
           a.email.toLowerCase().includes(t) ||
-          (a.phone || '').includes(t) ||
-          (a.assignedHub || '').toLowerCase().includes(t)
+          (a.phone || '').includes(t)
       )
       .sort((a, b) => (a.status === b.status ? a.name.localeCompare(b.name) : a.status === 'Active' ? -1 : 1));
   }, [admins, filter, q]);
@@ -135,7 +133,7 @@ export const AdminManagementPage: React.FC = () => {
     setName('');
     setEmail('');
     setPhone('');
-    setAssignedHub(hubs[0]?.name || '');
+    setAssignedHub('');
     setRole('admin');
     setPassword('');
     setConfirm('');
@@ -290,7 +288,7 @@ export const AdminManagementPage: React.FC = () => {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, e-mail, phone or hub"
+            placeholder="Search name, e-mail or phone"
             className="h-9 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm focus:border-[#168D45] focus:outline-none focus:ring-2 focus:ring-[#168D45]/15"
           />
         </label>
@@ -361,10 +359,6 @@ export const AdminManagementPage: React.FC = () => {
                     <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     <span>{a.phone || '—'}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    <span className="truncate">{a.assignedHub || 'No hub assigned'}</span>
-                  </div>
                 </dl>
 
                 <div className="mt-auto grid grid-cols-3 border-t border-slate-100 text-xs font-semibold">
@@ -404,7 +398,7 @@ export const AdminManagementPage: React.FC = () => {
                   {(
                     [
                       { v: 'registration-admin', t: 'Registration Admin', d: 'Registers new drivers, steps 1 to 6', icon: ClipboardList },
-                      { v: 'admin', t: 'Admin', d: 'Looks after hub drivers', icon: ShieldCheck },
+                      { v: 'admin', t: 'Admin', d: 'Daily monitoring of drivers', icon: ShieldCheck },
                     ] as const
                   ).map((o) => (
                     <label
@@ -460,29 +454,6 @@ export const AdminManagementPage: React.FC = () => {
                 </label>
                 <input id="am-phone" type="tel" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
               </div>
-            </div>
-            <div>
-              <label htmlFor="am-hub" className={labelClass}>
-                Hub / area
-              </label>
-              {hubs.length > 0 ? (
-                <select id="am-hub" value={assignedHub} onChange={(e) => setAssignedHub(e.target.value)} className={inputClass}>
-                  <option value="">No hub</option>
-                  {hubs.map((h) => (
-                    <option key={h.id} value={h.name}>
-                      {h.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="am-hub"
-                  value={assignedHub}
-                  onChange={(e) => setAssignedHub(e.target.value)}
-                  placeholder="e.g. Jayanagar"
-                  className={inputClass}
-                />
-              )}
             </div>
 
             {editingAdmin && (
@@ -723,7 +694,6 @@ export const AdminManagementPage: React.FC = () => {
               {[
                 { icon: Mail, k: 'E-mail', v: viewingAdmin.email },
                 { icon: Phone, k: 'Phone', v: viewingAdmin.phone || '—' },
-                { icon: MapPin, k: 'Hub / area', v: viewingAdmin.assignedHub || 'No hub assigned' },
                 { icon: CalendarDays, k: 'Added on', v: niceDate(viewingAdmin.joinedDate) },
                 { icon: Clock, k: 'Last sign-in', v: niceDate(viewingAdmin.lastActive) },
               ].map(({ icon: Icon, k, v }) => (

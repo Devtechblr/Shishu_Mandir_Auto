@@ -6,7 +6,7 @@ import { useApp } from '../../context/AppContext';
 import { inputClass, labelClass } from './applicationUi';
 
 export const NewApplicationPage: React.FC<{ basePath: string }> = ({ basePath }) => {
-  const { hubs, createApplication } = useApp();
+  const { createApplication } = useApp();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -32,11 +32,10 @@ export const NewApplicationPage: React.FC<{ basePath: string }> = ({ basePath })
     if (f.aadhaarNumber && !/^\d{12}$/.test(f.aadhaarNumber.replace(/\s/g, ''))) return setError('Aadhaar number must be 12 digits.');
     setBusy(true);
     try {
-      const hub = hubs.find((h) => h.id === f.hubId);
       const id = await createApplication({
         ...f,
         aadhaarNumber: f.aadhaarNumber.replace(/\s/g, ''),
-        hubName: hub?.name || '',
+        hubName: '',
       });
       navigate(`${basePath}/applications/${id}`);
     } catch (err) {
@@ -89,20 +88,9 @@ export const NewApplicationPage: React.FC<{ basePath: string }> = ({ basePath })
             <label className={labelClass}>Education</label>
             <input className={inputClass} value={f.education} onChange={set('education')} placeholder="e.g. 10th pass" />
           </div>
-          <div>
+          <div className="sm:col-span-2">
             <label className={labelClass}>E-mail (optional)</label>
             <input className={inputClass} type="email" value={f.email} onChange={set('email')} />
-          </div>
-          <div>
-            <label className={labelClass}>Hub / area</label>
-            <select className={inputClass} value={f.hubId} onChange={set('hubId')}>
-              <option value="">Not decided yet</option>
-              {hubs.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name}
-                </option>
-              ))}
-            </select>
           </div>
           <div className="sm:col-span-2">
             <label className={labelClass}>Address *</label>

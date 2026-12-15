@@ -85,7 +85,6 @@ export const ApplicationDetailPage: React.FC<{ basePath: string; canAct: boolean
             {detail('Aadhaar', app.aadhaarNumber ? `XXXX XXXX ${app.aadhaarNumber.slice(-4)}` : '')}
             {detail('Guardian', app.guardianName)}
             {detail('Education', app.education)}
-            {detail('Hub / area', app.hubName)}
             {detail('E-mail', app.email)}
           </div>
           {detail('Address', app.address)}

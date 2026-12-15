@@ -22,11 +22,10 @@ interface DriverManagementPageProps {
 }
 
 export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role }) => {
-  const { drivers, hubs, toggleDriverStatus } = useApp();
+  const { drivers, toggleDriverStatus } = useApp();
   const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
-  const [hubFilter, setHubFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [verificationFilter, setVerificationFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'id' | 'name' | 'joined'>('id');
@@ -48,12 +47,11 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
         d.id.toLowerCase().includes(q) ||
         d.phone.toLowerCase().includes(q);
 
-      const matchesHub = hubFilter === 'ALL' || d.assignedHubId === hubFilter;
       const matchesStatus = statusFilter === 'ALL' || d.status === statusFilter;
       const matchesVerification =
         verificationFilter === 'ALL' || d.verificationStatus === verificationFilter;
 
-      return matchesSearch && matchesHub && matchesStatus && matchesVerification;
+      return matchesSearch && matchesStatus && matchesVerification;
     });
 
     return [...list].sort((a, b) => {
@@ -61,7 +59,7 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
       if (sortBy === 'joined') return b.joinedDate.localeCompare(a.joinedDate);
       return a.id.localeCompare(b.id);
     });
-  }, [drivers, search, hubFilter, statusFilter, verificationFilter, sortBy]);
+  }, [drivers, search, statusFilter, verificationFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredDrivers.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -123,7 +121,7 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
 
       {/* Filters Bar */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
@@ -138,21 +136,6 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
             />
           </div>
 
-          <select
-            value={hubFilter}
-            onChange={(e) => {
-              setHubFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:bg-white focus:outline-none"
-          >
-            <option value="ALL">All Hubs</option>
-            {hubs.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
 
           <select
             value={statusFilter}
@@ -232,9 +215,9 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
                     <span className="font-medium text-slate-900">{driver.phone}</span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Hub:</span>
+                    <span className="text-slate-500">Auto:</span>
                     <span className="font-medium text-slate-900 text-right truncate">
-                      {driver.assignedHubName}
+                      {driver.autoRegistrationNumber || '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-1">
@@ -275,7 +258,7 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
                 <th className="px-4 py-3.5">Driver Name</th>
                 <th className="px-4 py-3.5">Phone Number</th>
                 <th className="px-4 py-3.5">Email</th>
-                <th className="px-4 py-3.5">Assigned Hub</th>
+                <th className="px-4 py-3.5">Auto Number</th>
                 <th className="px-4 py-3.5">Driver Status</th>
                 <th className="px-4 py-3.5">Verification Status</th>
                 <th className="px-4 py-3.5 text-right">Actions</th>
@@ -314,7 +297,7 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
                       {driver.email}
                     </td>
                     <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
-                      {driver.assignedHubName}
+                      {driver.autoRegistrationNumber || '—'}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <button

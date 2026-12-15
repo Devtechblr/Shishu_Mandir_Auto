@@ -4,7 +4,6 @@ import {
   ShieldCheck,
   Mail,
   Phone,
-  MapPin,
   CalendarDays,
   Clock,
   User,
@@ -20,12 +19,12 @@ import { useApp } from '../../context/AppContext';
 const roleLabel = (r?: string) =>
   r === 'super-admin' ? 'Super Admin' : r === 'registration-admin' ? 'Registration Admin' : 'Admin';
 
-const roleAccess = (r?: string, hub?: string) =>
+const roleAccess = (r?: string) =>
   r === 'super-admin'
     ? 'Full access: drivers, status, notifications, reports and admin accounts'
     : r === 'registration-admin'
       ? 'New driver applications, steps 1 to 6 and auto allotment'
-      : `Hub drivers and daily operations${hub ? ` for ${hub}` : ''}`;
+      : 'Daily monitoring of the drivers: km, earnings, meter photos and reports';
 
 const initials = (name?: string) =>
   (name || '?')
@@ -147,7 +146,6 @@ export const ProfilePage: React.FC = () => {
 
   const facts = [
     { icon: ShieldCheck, label: 'Role', value: roleLabel(session.role) },
-    ...(session.role === 'super-admin' ? [] : [{ icon: MapPin, label: 'Hub / area', value: session.assignedHub || 'Not assigned' }]),
     { icon: CalendarDays, label: 'Member since', value: niceDate(session.joinedDate) },
     { icon: Clock, label: 'Previous sign-in', value: niceDate(session.lastActive) },
   ];
@@ -182,7 +180,7 @@ export const ProfilePage: React.FC = () => {
         </div>
         <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3 text-xs text-slate-600 sm:px-6">
           <span className="font-semibold text-slate-700">Access: </span>
-          {roleAccess(session.role, session.assignedHub)}
+          {roleAccess(session.role)}
         </div>
       </div>
 

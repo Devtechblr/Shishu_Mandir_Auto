@@ -90,7 +90,6 @@ export const ApplicationsPage: React.FC<{ basePath: string; canCreate: boolean }
                 <p className="text-xs text-slate-500">
                   {a.phone} · {a.id}
                   {a.registrationNumber ? ` · ${a.registrationNumber}` : ''}
-                  {a.hubName ? ` · ${a.hubName}` : ''}
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">

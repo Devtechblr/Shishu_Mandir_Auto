@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -16,6 +16,7 @@ import {
   Bell,
   PanelLeftClose,
   PanelLeftOpen,
+  ChevronDown,
   FilePlus2,
   ListChecks,
   BellRing,
@@ -30,6 +31,22 @@ interface DashboardLayoutProps {
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
   const { session, logout, approvalRequests, applications } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setMenuOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [menuOpen]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -63,7 +80,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
     { label: 'Dashboard', to: '/super-admin/dashboard', icon: LayoutDashboard },
     { label: 'Driver Management', to: '/super-admin/drivers', icon: Users },
     {
-      label: 'Driver & Application Status',
+      label: 'Driver & App Status',
       to: '/super-admin/status',
       icon: ListChecks,
       badge: openApplications > 0 ? openApplications : undefined,
@@ -88,6 +105,20 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
   ];
 
   const navItems = isSuperAdmin ? superAdminNav : isRegAdmin ? registrationNav : adminNav;
+
+  const pageTitle =
+    [...navItems]
+      .sort((a, b) => b.to.length - a.to.length)
+      .find((i) => location.pathname === i.to || location.pathname.startsWith(i.to + '/'))?.label ||
+    (location.pathname.includes('/applications/') ? 'Application' : location.pathname.includes('/analytics/') ? 'Analytics' : 'Dashboard');
+  const portalName = isSuperAdmin ? 'Super Admin Portal' : isRegAdmin ? 'Registration Portal' : 'Admin Portal';
+  const initials = (session?.name || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+  const todayLabel = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   const handleLogout = () => {
     logout();
@@ -259,82 +290,108 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
         }`}
       >
         {/* Top Header */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 sm:px-6 backdrop-blur-md">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden cursor-pointer shrink-0"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            {sidebarCollapsed && (
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md">
+          <div className="flex h-16 items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
-                onClick={() => setSidebarCollapsed(false)}
-                className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
-                title="Expand sidebar"
-                aria-label="Expand sidebar"
+                onClick={() => setSidebarOpen(true)}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 lg:hidden cursor-pointer"
+                aria-label="Open navigation"
               >
-                <PanelLeftOpen className="h-4 w-4" />
+                <Menu className="h-5 w-5" />
               </button>
-            )}
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="h-2 w-2 rounded-full bg-[#168D45] shrink-0" />
-              <span className="text-xs sm:text-sm font-semibold text-slate-700 truncate lg:hidden">
-                Shishu Mandir
+              {sidebarCollapsed && (
+                <button
+                  onClick={() => setSidebarCollapsed(false)}
+                  className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 lg:inline-flex cursor-pointer"
+                  title="Expand sidebar"
+                  aria-label="Expand sidebar"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </button>
+              )}
+              <img src="/shishu-mandir-logo.jpg" alt="" className="h-8 w-8 shrink-0 rounded-md object-contain sm:hidden" />
+              <div className="min-w-0">
+                <p className="hidden truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0D642F] sm:block">
+                  {portalName}
+                </p>
+                <h1 className="truncate text-base font-bold leading-tight text-slate-900 font-heading sm:text-lg">{pageTitle}</h1>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 xl:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#168D45]" />
+                {todayLabel}
               </span>
-              <span className="hidden lg:inline text-xs font-medium text-slate-500 truncate">
-                Women Auto Driver Management System
-              </span>
+
+              <button
+                onClick={() =>
+                  navigate(isSuperAdmin ? '/super-admin/status' : isRegAdmin ? '/registration/applications' : '/admin/approvals')
+                }
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#0D642F] transition-colors cursor-pointer"
+                title={bellTitle}
+                aria-label={bellCount > 0 ? `${bellTitle}: ${bellCount}` : bellTitle}
+              >
+                <Bell className="h-5 w-5" />
+                {bellCount > 0 && (
+                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F5A614] px-1 text-[10px] font-bold text-slate-950 ring-2 ring-white">
+                    {bellCount > 99 ? '99+' : bellCount}
+                  </span>
+                )}
+              </button>
+
+              <div className="hidden h-8 w-px bg-slate-200 sm:block" />
+
+              <div className="relative" ref={menuRef}>
+                <button
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  className="flex items-center gap-2 rounded-lg p-1 pr-1.5 hover:bg-slate-100 transition-colors cursor-pointer"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0D642F] text-sm font-bold text-white font-heading">
+                    {initials}
+                  </span>
+                  <span className="hidden max-w-[10rem] text-left md:block">
+                    <span className="block truncate text-sm font-semibold leading-tight text-slate-900">{session?.name}</span>
+                    <span className="block truncate text-xs leading-tight text-slate-500">{roleTitle}</span>
+                  </span>
+                  <ChevronDown className={`hidden h-4 w-4 text-slate-400 transition-transform sm:block ${menuOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+                  >
+                    <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
+                      <p className="truncate text-sm font-semibold text-slate-900">{session?.name}</p>
+                      <p className="truncate text-xs text-slate-500">{session?.email}</p>
+                      <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#0D642F] ring-1 ring-emerald-200">
+                        <ShieldCheck className="h-3 w-3" /> {roleTitle}
+                      </span>
+                    </div>
+                    <button
+                      role="menuitem"
+                      onClick={() => navigate(`${basePath}/profile`)}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <UserCircle className="h-4 w-4 text-slate-400" /> My profile
+                    </button>
+                    <button
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2.5 border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <LogOut className="h-4 w-4" /> Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            <button
-              onClick={() =>
-                navigate(
-                  isSuperAdmin
-                    ? '/super-admin/status'
-                    : isRegAdmin
-                      ? '/registration/applications'
-                      : '/admin/approvals'
-                )
-              }
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
-              title={bellTitle}
-              aria-label={bellTitle}
-            >
-              <Bell className="h-4 w-4" />
-              {bellCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#F5A614] text-[10px] font-bold text-slate-950">
-                  {bellCount}
-                </span>
-              )}
-            </button>
-
-            <div className="hidden sm:block h-6 w-px bg-slate-200" />
-
-            <button
-              onClick={() =>
-                navigate(`${basePath}/profile`)
-              }
-              className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-slate-50 transition-colors cursor-pointer"
-            >
-              <img
-                src={session?.avatarUrl}
-                alt={session?.name}
-                className="h-9 w-9 rounded-full object-cover ring-2 ring-slate-100 shrink-0"
-              />
-              <div className="hidden md:block text-left">
-                <p className="text-sm font-semibold text-slate-900 leading-none">
-                  {session?.name}
-                </p>
-                <p className="mt-1 text-xs text-slate-500 leading-none">
-                  {roleTitle}
-                </p>
-              </div>
-            </button>
-          </div>
+          <div className="h-[3px] bg-gradient-to-r from-[#0D642F] via-[#168D45] to-[#F5A614]" />
         </header>
 
         {/* Page Body */}

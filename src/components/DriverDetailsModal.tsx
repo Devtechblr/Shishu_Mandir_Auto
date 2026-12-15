@@ -237,7 +237,7 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
                   </a>
                 }
               />
-              <Field
+              {(driver.email || app?.email) && (<Field
                 label="E-mail"
                 value={
                   driver.email || app?.email ? (
@@ -248,7 +248,7 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
                     ''
                   )
                 }
-              />
+              />)}
               {!app?.form && <Field label="Address" wide value={driver.address || app?.address} />}
             </dl>
           </Section>

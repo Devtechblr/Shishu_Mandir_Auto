@@ -43,6 +43,11 @@ export const StepTimeline: React.FC<{ app: DriverApplication }> = ({ app }) => (
                 <span className="text-xs text-slate-400">{current ? 'Waiting' : 'Not started'}</span>
               )}
             </div>
+            {rec?.date && (
+              <p className="mt-1 text-xs text-slate-600">
+                Visited on {new Date(rec.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+            )}
             {rec?.reason && <p className="mt-1 text-xs text-red-700">Reason: {rec.reason}</p>}
             {s.key === 'dl-test' && rec?.outcome === 'pass' && app.dlNumber && (
               <p className="mt-1 text-xs text-slate-700">DL number: <strong>{app.dlNumber}</strong></p>

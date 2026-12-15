@@ -136,7 +136,7 @@ interface AppContextType {
     applicationId: string,
     step: ApplicationStepKey,
     outcome: 'pass' | 'fail',
-    details: { reason?: string; notes?: string; dlNumber?: string }
+    details: { reason?: string; notes?: string; dlNumber?: string; visitDate?: string }
   ) => Promise<void>;
   allotAuto: (applicationId: string, auto: AutoAllotment, notes?: string) => Promise<string>;
 }
@@ -978,17 +978,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (outcome === 'fail' && reason.length < 3) throw new Error('Please enter the reason.');
     const dlNumber = (details.dlNumber || '').trim().toUpperCase();
     if (outcome === 'pass' && def.needsDlNumber && dlNumber.length < 5) throw new Error('Please enter the DL number.');
+    const visitDate = (details.visitDate || '').trim();
+    if (def.needsVisitDate && !/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) throw new Error('Please enter the date of the house visit.');
     const record = clean({
       outcome,
       result: outcome === 'pass' ? def.passLabel : def.failLabel,
       reason: outcome === 'fail' ? reason : undefined,
       notes: (details.notes || '').trim() || undefined,
+      date: def.needsVisitDate ? visitDate : undefined,
       ...me(),
     });
     await updateDoc(doc(db, 'applications', applicationId), {
       [`steps.${step}`]: record,
       ...(outcome === 'pass' ? { stage: nextStage(step) } : { status: 'Rejected' }),
       ...(outcome === 'pass' && def.needsDlNumber ? { dlNumber } : {}),
+      ...(def.needsVisitDate && app.form ? { 'form.houseVisitDate': visitDate } : {}),
       updatedAt: nowStamp(),
     });
     addLog(

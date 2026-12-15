@@ -164,7 +164,8 @@ export const NewApplicationPage: React.FC<{ basePath: string }> = ({ basePath })
       <div>
         <h1 className="text-2xl font-bold text-slate-900 font-heading">New Application</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Step 1: copy the paper application form. Only the fields marked * are needed; fill in the rest if it is on the form.
+          Step 1: copy the paper application form (the house visit date is entered at step 2).
+           Only the fields marked * are needed; fill in the rest if it is on the form.
         </p>
       </div>
 
@@ -175,9 +176,6 @@ export const NewApplicationPage: React.FC<{ basePath: string }> = ({ basePath })
           </Box>
           <Box label="Date of application">
             <input className={inputClass} type="date" value={form.applicationDate} onChange={setF2('applicationDate')} />
-          </Box>
-          <Box label="Date of house visit">
-            <input className={inputClass} type="date" value={form.houseVisitDate} onChange={setF2('houseVisitDate')} />
           </Box>
         </Card>
 
@@ -245,9 +243,6 @@ export const NewApplicationPage: React.FC<{ basePath: string }> = ({ basePath })
           </Box>
           <Box label="Contact No 2">
             <input className={inputClass} inputMode="numeric" value={form.contactNo2} onChange={setF2('contactNo2')} placeholder="10-digit number" />
-          </Box>
-          <Box label="E-mail (optional)" wide>
-            <input className={inputClass} type="email" value={f.email} onChange={set('email')} />
           </Box>
           <label className="sm:col-span-2 flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 px-3.5 py-3 text-sm text-slate-700 hover:bg-slate-50">
             <input

@@ -74,7 +74,10 @@ export const ApplicationFormView: React.FC<{ app: DriverApplication; withBasics?
             <Field label="Can. ID" mono value={f?.candidateId} />
             <Field label="Application number" mono value={app.id} />
             <Field label="Date of application" value={niceDate(f?.applicationDate || app.createdAt)} />
-            <Field label="Date of house visit" value={niceDate(f?.houseVisitDate)} />
+            <Field
+              label="Date of house visit"
+              value={niceDate(app.steps?.['house-visit']?.date || f?.houseVisitDate) || 'At step 2'}
+            />
           </Grid>
         </Section>
       )}
@@ -120,7 +123,7 @@ export const ApplicationFormView: React.FC<{ app: DriverApplication; withBasics?
         <Grid>
           {withBasics && <Field label="Contact No 1" value={app.phone} />}
           {f && <Field label="Contact No 2" value={f.contactNo2} />}
-          {withBasics && <Field label="E-mail" value={app.email} />}
+          {app.email && <Field label="E-mail" value={app.email} />}
           {f ? (
             <>
               <Field label="Current address" wide value={addressText(f.address)} />

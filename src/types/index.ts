@@ -153,6 +153,8 @@ export interface ApplicationStepRecord {
   result: string; // e.g. Approved, Rejected, Selected, Pass, Fail
   reason?: string;
   notes?: string;
+  /** house visit: the day of the visit (YYYY-MM-DD) */
+  date?: string;
   by: string;
   byId: string;
   at: string;

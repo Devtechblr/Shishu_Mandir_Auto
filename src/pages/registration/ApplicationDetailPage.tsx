@@ -85,6 +85,7 @@ const StepAction: React.FC<{ app: DriverApplication }> = ({ app }) => {
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const [dlNumber, setDlNumber] = useState('');
+  const [visitDate, setVisitDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [auto, setAuto] = useState({ autoNumber: '', location: '', insuranceNumber: '', fcNumber: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -96,7 +97,7 @@ const StepAction: React.FC<{ app: DriverApplication }> = ({ app }) => {
     setBusy(true);
     try {
       if (step.isAllotment && outcome === 'pass') await allotAuto(app.id, auto, notes);
-      else await recordStep(app.id, step.key, outcome, { reason, notes, dlNumber });
+      else await recordStep(app.id, step.key, outcome, { reason, notes, dlNumber, visitDate });
       setOutcome(''); setReason(''); setNotes(''); setDlNumber('');
     } catch (err) {
       setError((err as Error).message);
@@ -139,6 +140,20 @@ const StepAction: React.FC<{ app: DriverApplication }> = ({ app }) => {
         <div>
           <label className={labelClass}>Reason * (required)</label>
           <textarea className={inputClass} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why?" />
+        </div>
+      )}
+
+      {outcome && step.needsVisitDate && (
+        <div>
+          <label className={labelClass}>Date of house visit *</label>
+          <input
+            className={inputClass}
+            type="date"
+            required
+            max={new Date().toLocaleDateString('en-CA')}
+            value={visitDate}
+            onChange={(e) => setVisitDate(e.target.value)}
+          />
         </div>
       )}
 

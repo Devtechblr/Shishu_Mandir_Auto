@@ -11,6 +11,8 @@ export interface StepDef {
   failLabel: string; // result when she stops here (a reason is required)
   /** DL test: the DL number is needed when she passes */
   needsDlNumber?: boolean;
+  /** House visit: the date of the visit is needed */
+  needsVisitDate?: boolean;
   /** Auto allotment: a form instead of pass / fail */
   isAllotment?: boolean;
 }
@@ -29,6 +31,7 @@ export const STEPS: StepDef[] = [
     number: 2,
     title: 'House visit',
     description: "Visit the applicant's home.",
+    needsVisitDate: true,
     passLabel: 'Approved',
     failLabel: 'Rejected',
   },

@@ -106,6 +106,7 @@ interface AppContextType {
   updateAdmin: (id: string, updates: Partial<AdminAccount>) => void;
   toggleAdminStatus: (id: string) => void;
   setAdminPassword: (id: string, password: string) => Promise<void>;
+  deleteAdmin: (id: string) => Promise<void>;
   addHub: (hub: Omit<Hub, 'id' | 'establishedDate'>) => void;
   organizationEmail: string;
   emailChangeHistory: EmailChangeRequest[];
@@ -801,6 +802,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     showToast({ type: 'success', title: 'Password changed', message: `${a?.name || 'The admin'} must now sign in with the new password.` });
   };
 
+  // Super Admin deletes an Admin / Registration Admin. The server function removes the
+  // sign-in too; if it is not available, the record is removed, which already blocks all access.
+  const deleteAdmin = async (id: string) => {
+    const a = admins.find((x) => x.id === id);
+    try {
+      await httpsCallable(functions, 'deleteAdmin')({ uid: id });
+    } catch (e) {
+      const code = String((e as any)?.code || '');
+      if (!navigator.onLine) throw new Error('You are offline. Check the internet connection and try again.');
+      const notReady =
+        code.endsWith('internal') || code.endsWith('unavailable') || (code.endsWith('not-found') && !(e as any)?.message?.includes('admin'));
+      if (!notReady) throw new Error((e as Error).message || 'The account was not deleted.');
+      try {
+        await deleteDoc(doc(db, 'admins', id));
+      } catch (err) {
+        throw new Error(friendly(err));
+      }
+    }
+    addLog('Deleted Admin account', a ? `${a.name} (${a.email})` : id, 'admin');
+    showToast({ type: 'success', title: 'Account deleted', message: `${a?.name || 'The admin'} can no longer sign in.` });
+  };
+
   const toggleAdminStatus = (id: string) => {
     const a = admins.find((x) => x.id === id);
     if (!a) return;
@@ -1085,6 +1108,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateAdmin,
         toggleAdminStatus,
         setAdminPassword,
+        deleteAdmin,
         addHub,
         organizationEmail,
         emailChangeHistory,

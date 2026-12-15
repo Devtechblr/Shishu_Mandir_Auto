@@ -5,7 +5,7 @@ import {
   Eye,
   EyeOff,
   Pencil,
-  Power,
+  Trash2,
   X,
   KeyRound,
   Copy,
@@ -16,7 +16,6 @@ import {
   Search,
   Users,
   UserCheck,
-  UserX,
   ClipboardList,
   ShieldCheck,
   CalendarDays,
@@ -25,7 +24,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { AdminAccount } from '../../types';
 
-type RoleFilter = 'all' | 'admin' | 'registration-admin' | 'inactive';
+type RoleFilter = 'all' | 'admin' | 'registration-admin';
 
 const roleName = (r?: string) => (r === 'registration-admin' ? 'Registration Admin' : 'Admin');
 const initials = (name?: string) =>
@@ -62,7 +61,7 @@ const Modal: React.FC<{ title: string; onClose: () => void; children: React.Reac
 );
 
 export const AdminManagementPage: React.FC = () => {
-  const { admins, hubs, addAdmin, updateAdmin, toggleAdminStatus, resetPassword, setAdminPassword, showToast } = useApp();
+  const { admins, hubs, addAdmin, updateAdmin, deleteAdmin, resetPassword, setAdminPassword, showToast } = useApp();
 
   const [filter, setFilter] = useState<RoleFilter>('all');
   const [q, setQ] = useState('');
@@ -70,7 +69,8 @@ export const AdminManagementPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState<AdminAccount | null>(null);
   const [viewingAdmin, setViewingAdmin] = useState<AdminAccount | null>(null);
-  const [confirmToggle, setConfirmToggle] = useState<AdminAccount | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<AdminAccount | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -105,11 +105,9 @@ export const AdminManagementPage: React.FC = () => {
       .filter((a) =>
         filter === 'all'
           ? true
-          : filter === 'inactive'
-            ? a.status !== 'Active'
-            : filter === 'registration-admin'
-              ? a.role === 'registration-admin'
-              : a.role !== 'registration-admin'
+          : filter === 'registration-admin'
+            ? a.role === 'registration-admin'
+            : a.role !== 'registration-admin'
       )
       .filter(
         (a) =>
@@ -226,14 +224,13 @@ export const AdminManagementPage: React.FC = () => {
     { key: 'all', label: 'All', count: counts.all },
     { key: 'registration-admin', label: 'Registration Admins', count: counts.reg },
     { key: 'admin', label: 'Admins', count: counts.admin },
-    { key: 'inactive', label: 'Switched off', count: counts.inactive },
   ];
 
   const stats = [
     { label: 'Total accounts', value: counts.all, icon: Users, tone: 'bg-slate-100 text-slate-700' },
     { label: 'Active', value: counts.active, icon: UserCheck, tone: 'bg-emerald-50 text-emerald-700' },
     { label: 'Registration Admins', value: counts.reg, icon: ClipboardList, tone: 'bg-sky-50 text-sky-700' },
-    { label: 'Switched off', value: counts.inactive, icon: UserX, tone: 'bg-rose-50 text-rose-700' },
+    { label: 'Admins', value: counts.admin, icon: ShieldCheck, tone: 'bg-emerald-50 text-[#0D642F]' },
   ];
 
   return (
@@ -243,7 +240,7 @@ export const AdminManagementPage: React.FC = () => {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#0D642F]">Administration</p>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900 font-heading">Admin Accounts</h1>
-          <p className="mt-1 text-sm text-slate-500">Create sign-ins for Registration Admins and Admins, and switch them on or off.</p>
+          <p className="mt-1 text-sm text-slate-500">Create sign-ins for Registration Admins and Admins, change their details or password, and delete accounts.</p>
         </div>
         <button
           onClick={openAdd}
@@ -384,12 +381,10 @@ export const AdminManagementPage: React.FC = () => {
                     <Pencil className="h-3.5 w-3.5" /> Edit
                   </button>
                   <button
-                    onClick={() => setConfirmToggle(a)}
-                    className={`flex items-center justify-center gap-1.5 py-2.5 cursor-pointer ${
-                      active ? 'text-rose-600 hover:bg-rose-50' : 'text-emerald-700 hover:bg-emerald-50'
-                    }`}
+                    onClick={() => setConfirmDelete(a)}
+                    className="flex items-center justify-center gap-1.5 py-2.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
                   >
-                    <Power className="h-3.5 w-3.5" /> {active ? 'Switch off' : 'Switch on'}
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
                   </button>
                 </div>
               </article>
@@ -617,38 +612,49 @@ export const AdminManagementPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* Switch on / off confirmation */}
-      {confirmToggle && (
-        <Modal title={confirmToggle.status === 'Active' ? 'Switch off this account?' : 'Switch on this account?'} onClose={() => setConfirmToggle(null)}>
+      {/* Delete confirmation */}
+      {confirmDelete && (
+        <Modal title="Delete this account?" onClose={() => !deleting && setConfirmDelete(null)}>
           <div className="space-y-4 p-5">
+            <div className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                <Trash2 className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold text-slate-900">{confirmDelete.name}</p>
+                <p className="text-xs text-slate-600">
+                  {roleName(confirmDelete.role)} · <span className="break-all">{confirmDelete.email}</span>
+                </p>
+              </div>
+            </div>
             <p className="text-sm text-slate-600">
-              {confirmToggle.status === 'Active' ? (
-                <>
-                  <strong className="text-slate-900">{confirmToggle.name}</strong> will not be able to sign in until you switch the account on again.
-                </>
-              ) : (
-                <>
-                  <strong className="text-slate-900">{confirmToggle.name}</strong> will be able to sign in again with their existing password.
-                </>
-              )}
+              They will be signed out and can no longer sign in to the admin panel. This cannot be undone. Drivers and
+              applications they worked on are kept.
             </p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
-                onClick={() => setConfirmToggle(null)}
-                className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                onClick={() => setConfirmDelete(null)}
+                disabled={deleting}
+                className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  toggleAdminStatus(confirmToggle.id);
-                  setConfirmToggle(null);
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await deleteAdmin(confirmDelete.id);
+                    setConfirmDelete(null);
+                  } catch (err) {
+                    showToast({ type: 'error', title: 'Not deleted', message: (err as Error).message });
+                  } finally {
+                    setDeleting(false);
+                  }
                 }}
-                className={`h-10 rounded-lg px-5 text-sm font-semibold text-white cursor-pointer ${
-                  confirmToggle.status === 'Active' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#0D642F] hover:bg-[#0B5528]'
-                }`}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
               >
-                {confirmToggle.status === 'Active' ? 'Switch off' : 'Switch on'}
+                <Trash2 className="h-4 w-4" /> {deleting ? 'Deleting…' : 'Delete account'}
               </button>
             </div>
           </div>

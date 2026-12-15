@@ -7,8 +7,6 @@ import { DashboardLayout } from './layouts/DashboardLayout';
 import { LoginPage } from './pages/auth/LoginPage';
 
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { EditDriverPage } from './pages/admin/EditDriverPage';
-import { AdminApprovalsPage } from './pages/admin/AdminApprovalsPage';
 
 import { SuperAdminDashboardPage } from './pages/super-admin/SuperAdminDashboardPage';
 import { StatusOverviewPage } from './pages/super-admin/StatusOverviewPage';
@@ -17,7 +15,7 @@ import { AdminManagementPage } from './pages/super-admin/AdminManagementPage';
 
 import { DriverManagementPage } from './pages/shared/DriverManagementPage';
 import { FilteredDriversPage } from './pages/shared/FilteredDriversPage';
-import { HubManagementPage } from './pages/shared/HubManagementPage';
+import { DriverReportPage } from './pages/shared/DriverReportPage';
 import { ReportsPage } from './pages/shared/ReportsPage';
 import { ProfilePage } from './pages/shared/ProfilePage';
 import { DistanceAnalyticsPage } from './pages/super-admin/DistanceAnalyticsPage';
@@ -78,9 +76,11 @@ export function App() {
               path="drivers/absent"
               element={<FilteredDriversPage role="admin" mode="absent" />}
             />
-            <Route path="drivers/edit/:id" element={<EditDriverPage />} />
-            <Route path="approvals" element={<AdminApprovalsPage />} />
-            <Route path="hubs" element={<HubManagementPage role="admin" />} />
+            <Route path="drivers/:id/report" element={<DriverReportPage basePath="/admin" />} />
+            {/* removed for Admins: editing drivers, approval requests and hubs */}
+            <Route path="drivers/edit/:id" element={<Navigate to="/admin/drivers" replace />} />
+            <Route path="approvals" element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="hubs" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
@@ -104,6 +104,7 @@ export function App() {
               path="drivers/active"
               element={<FilteredDriversPage role="super-admin" mode="active" />}
             />
+            <Route path="drivers/:id/report" element={<DriverReportPage basePath="/super-admin" />} />
             <Route path="analytics/distance" element={<DistanceAnalyticsPage />} />
             <Route path="analytics/earnings" element={<EarningsAnalyticsPage />} />
             <Route path="status" element={<StatusOverviewPage />} />

@@ -43,3 +43,14 @@ export function normalizePhone(raw: string): string {
 }
 
 export const isPhone = (p: string) => /^[6-9]\d{9}$/.test(p);
+
+// Download address of a km-meter photo (meterPhotos/{uid}/{date}.jpg), cached per path
+const photoUrls = new Map<string, Promise<string>>();
+export function meterPhotoUrl(path: string): Promise<string> {
+  if (!photoUrls.has(path)) {
+    const p = import('firebase/storage').then(({ ref, getDownloadURL }) => getDownloadURL(ref(storage, path)));
+    p.catch(() => photoUrls.delete(path));
+    photoUrls.set(path, p);
+  }
+  return photoUrls.get(path)!;
+}

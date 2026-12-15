@@ -3,8 +3,6 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
-  ClipboardCheck,
-  MapPin,
   FileSpreadsheet,
   UserCircle,
   LogOut,
@@ -29,7 +27,7 @@ interface DashboardLayoutProps {
 }
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
-  const { session, logout, approvalRequests, applications } = useApp();
+  const { session, logout, applications, drivers, dailyEntries } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -50,28 +48,27 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  const pendingCount = approvalRequests.filter(
-    (r) => r.status === 'Pending Approval'
-  ).length;
 
   const isSuperAdmin = role === 'super-admin';
   const isRegAdmin = role === 'registration-admin';
   const openApplications = applications.filter((a) => a.status === 'In Progress').length;
-  const roleTitle = isSuperAdmin ? 'Super Admin' : isRegAdmin ? 'Registration Admin' : 'Hub Admin';
-  const bellCount = isSuperAdmin || isRegAdmin ? openApplications : pendingCount;
-  const bellTitle = isSuperAdmin || isRegAdmin ? 'Applications in progress' : 'Approval Requests';
+  // Admin: drivers who have not sent today's entry yet
+  const todayKey = new Date().toLocaleDateString('en-CA');
+  const reportedToday = new Set(dailyEntries.filter((e) => e.date === todayKey).map((e) => e.driverId));
+  const notReportedToday = drivers.filter((d) => d.appRegistered && d.status === 'Active' && !reportedToday.has(d.id)).length;
+  const roleTitle = isSuperAdmin ? 'Super Admin' : isRegAdmin ? 'Registration Admin' : 'Admin';
+  const bellCount = isSuperAdmin || isRegAdmin ? openApplications : notReportedToday;
+  const bellTitle = isSuperAdmin || isRegAdmin ? 'Applications in progress' : 'Drivers not reported today';
   const basePath = isSuperAdmin ? '/super-admin' : isRegAdmin ? '/registration' : '/admin';
 
   const adminNav = [
-    { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
-    { label: 'Driver Management', to: '/admin/drivers', icon: Users },
     {
-      label: 'Approval Requests',
-      to: '/admin/approvals',
-      icon: ClipboardCheck,
-      badge: pendingCount > 0 ? pendingCount : undefined,
+      label: 'Dashboard',
+      to: '/admin/dashboard',
+      icon: LayoutDashboard,
+      badge: notReportedToday > 0 ? notReportedToday : undefined,
     },
-    { label: 'Hubs', to: '/admin/hubs', icon: MapPin },
+    { label: 'Driver Management', to: '/admin/drivers', icon: Users },
     { label: 'Reports & Downloads', to: '/admin/reports', icon: FileSpreadsheet },
     { label: 'Profile', to: '/admin/profile', icon: UserCircle },
   ];
@@ -157,7 +154,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
                   Shishu Mandir
                 </h1>
                 <p className="text-[11px] font-medium text-white/65 truncate">
-                  {isSuperAdmin ? 'Super Admin Portal' : isRegAdmin ? 'Registration Portal' : 'Admin Operations'}
+                  {isSuperAdmin ? 'Super Admin Portal' : isRegAdmin ? 'Registration Portal' : 'Admin Portal'}
                 </p>
               </div>
             )}
@@ -202,7 +199,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
               <span className="truncate">
                 {isSuperAdmin
                   ? 'Full Governance Access'
-                  : isRegAdmin ? 'Registration Admin' : session?.assignedHub || 'Hub Admin'}
+                  : isRegAdmin ? 'Registration Admin' : 'Daily monitoring'}
               </span>
             </div>
           </div>
@@ -327,7 +324,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ role }) => {
 
               <button
                 onClick={() =>
-                  navigate(isSuperAdmin ? '/super-admin/status' : isRegAdmin ? '/registration/applications' : '/admin/approvals')
+                  navigate(isSuperAdmin ? '/super-admin/status' : isRegAdmin ? '/registration/applications' : '/admin/dashboard')
                 }
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#0D642F] transition-colors cursor-pointer"
                 title={bellTitle}

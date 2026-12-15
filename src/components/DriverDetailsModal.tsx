@@ -21,6 +21,7 @@ import {
   IndianRupee,
   CalendarCheck,
   StickyNote,
+  BarChart3,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Driver, DriverDocument } from '../types';
@@ -81,10 +82,12 @@ interface Props {
   /** where the application screens live for this role (registration / super admin) */
   applicationsBase?: string;
   onEdit?: () => void;
+  /** the driver's daily / monthly / yearly report page */
+  reportLink?: string;
   onPreviewDoc?: (doc: DriverDocument) => void;
 }
 
-export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicationsBase, onEdit, onPreviewDoc }) => {
+export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicationsBase, onEdit, reportLink, onPreviewDoc }) => {
   const { applications, dailyEntries } = useApp();
   const [showAadhaar, setShowAadhaar] = useState(false);
 
@@ -360,6 +363,15 @@ export const DriverDetailsModal: React.FC<Props> = ({ driver, onClose, applicati
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <ExternalLink className="h-4 w-4" /> Open application
+              </Link>
+            )}
+            {reportLink && (
+              <Link
+                to={reportLink}
+                onClick={onClose}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#0D642F] px-4 text-sm font-semibold text-white hover:bg-[#0B5528]"
+              >
+                <BarChart3 className="h-4 w-4" /> Daily, monthly &amp; yearly report
               </Link>
             )}
             {onEdit && (

@@ -123,7 +123,8 @@ interface AppContextType {
   // new driver applications (Registration Admin)
   applications: DriverApplication[];
   /** every daily entry from the driver app, with the driver's phone (= driver id) */
-  dailyEntries: { driverId: string; date: string; km: number; earnings: number }[];
+  /** one per driver per day; photoPath = km-meter photo in Storage, savedAt = ISO time it was saved */
+  dailyEntries: { driverId: string; date: string; km: number; earnings: number; photoPath: string; savedAt: string }[];
   /** messages to all drivers, shown in the driver app's bell (newest first) */
   announcements: Announcement[];
   sendAnnouncement: (a: { title: string; message: string; date: string }) => Promise<void>;
@@ -254,6 +255,8 @@ interface EntryRow {
   date: string;
   km: number;
   earnings: number;
+  photoPath: string;
+  savedAt: string;
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -357,6 +360,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               date: d.data().date,
               km: Number(d.data().km) || 0,
               earnings: Number(d.data().earnings) || 0,
+              photoPath: d.data().photoPath || '',
+              savedAt: d.data().createdAt?.toMillis ? new Date(d.data().createdAt.toMillis()).toISOString() : '',
             }))
           ),
         (e) => console.error('Firebase listen failed (entries):', e)
@@ -400,7 +405,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const phoneByUid = new Map(accounts.map((a) => [a.uid, a.phone]));
     return entries
       .filter((e) => phoneByUid.has(e.uid))
-      .map((e) => ({ driverId: phoneByUid.get(e.uid)!, date: e.date, km: e.km, earnings: e.earnings }));
+      .map((e) => ({ driverId: phoneByUid.get(e.uid)!, date: e.date, km: e.km, earnings: e.earnings, photoPath: e.photoPath, savedAt: e.savedAt }));
   }, [entries, accounts]);
 
   const drivers = useMemo<Driver[]>(() => {

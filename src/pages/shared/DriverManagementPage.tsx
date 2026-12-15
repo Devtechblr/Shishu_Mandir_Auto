@@ -4,7 +4,7 @@ import {
   Search,
   Download,
   Eye,
-  Pencil,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
@@ -71,6 +71,8 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
   );
 
   const isAdmin = role === 'admin';
+  // daily / monthly / yearly report page (Admin and Super Admin)
+  const hasReport = role === 'admin' || role === 'super-admin';
   const basePath = isAdmin ? '/admin' : role === 'registration-admin' ? '/registration' : '/super-admin';
 
   return (
@@ -249,13 +251,13 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
                     <Eye className="h-3.5 w-3.5" />
                     <span>View Details</span>
                   </button>
-                  {isAdmin && (
+                  {hasReport && (
                     <button
-                      onClick={() => navigate(`/admin/drivers/edit/${driver.id}`)}
+                      onClick={() => navigate(`${basePath}/drivers/${driver.id}/report`)}
                       className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#168D45]/30 bg-emerald-50 px-3 py-2 text-xs font-semibold text-[#0D642F] hover:bg-emerald-100 cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Edit</span>
+                      <BarChart3 className="h-3.5 w-3.5" />
+                      <span>Report</span>
                     </button>
                   )}
                 </div>
@@ -336,14 +338,14 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
                           <Eye className="h-3.5 w-3.5" />
                           <span>View</span>
                         </button>
-                        {isAdmin && (
+                        {hasReport && (
                           <button
-                            onClick={() => navigate(`/admin/drivers/edit/${driver.id}`)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100 transition-colors cursor-pointer"
-                            title="Edit Details (Requires Super Admin Approval)"
+                            onClick={() => navigate(`${basePath}/drivers/${driver.id}/report`)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#168D45]/30 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-[#0D642F] hover:bg-emerald-100 transition-colors cursor-pointer"
+                            title="Daily, monthly and yearly report"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
-                            <span>Edit</span>
+                            <BarChart3 className="h-3.5 w-3.5" />
+                            <span>Report</span>
                           </button>
                         )}
                       </div>
@@ -409,15 +411,7 @@ export const DriverManagementPage: React.FC<DriverManagementPageProps> = ({ role
           driver={selectedDriver}
           onClose={() => setSelectedDriver(null)}
           applicationsBase={role === 'registration-admin' ? '/registration' : role === 'super-admin' ? '/super-admin' : undefined}
-          onEdit={
-            isAdmin
-              ? () => {
-                  const id = selectedDriver.id;
-                  setSelectedDriver(null);
-                  navigate(`/admin/drivers/edit/${id}`);
-                }
-              : undefined
-          }
+          reportLink={hasReport ? `${basePath}/drivers/${selectedDriver.id}/report` : undefined}
           onPreviewDoc={(doc) => setPreviewDoc({ doc, driverName: selectedDriver.fullName })}
         />
       )}

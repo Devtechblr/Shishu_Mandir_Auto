@@ -1,23 +1,22 @@
 // Firebase connection – the same project as the Shishu Mandir driver app (shishu-mandir-app).
-// Settings come from .env.local (see .env.example).
+// These web settings are not secret: every visitor's browser receives them. The data is
+// protected by the Firestore rules (firebase/firestore.rules in the driver app repo).
+// A .env.local with VITE_FIREBASE_* values (see .env.example) overrides them, e.g. for a test project.
 import { initializeApp, getApp, getApps, deleteApp, type FirebaseOptions } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
 
+const env = import.meta.env;
 export const firebaseConfig: FirebaseOptions = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyCJKp5rYM3JsFQqTDdQ7DJU5ZGuSKlpNoM',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'shishu-mandir-app.firebaseapp.com',
+  projectId: env.VITE_FIREBASE_PROJECT_ID || 'shishu-mandir-app',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'shishu-mandir-app.firebasestorage.app',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '950109186896',
+  appId: env.VITE_FIREBASE_APP_ID || '1:950109186896:web:93483cd14960a2c37f9a55',
 };
-
-if (!firebaseConfig.apiKey) {
-  console.error('Firebase settings missing: copy .env.example to .env.local and fill it in.');
-}
 
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
